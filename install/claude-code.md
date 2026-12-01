@@ -27,7 +27,7 @@ cp "$SKILL" .claude/skills/crypto-buhgalteria/SKILL.md
 ## 3. Ключ и проверка
 
 ```bash
-printf '%s' "$KEY" | nalog key set     # ~/.config/nalog/api.key, права 600
+printf '%s' "$KEY" | nalog key set     # ~/.config/nalog/keys.json (секция nalog), права 600
 nalog doctor
 ```
 

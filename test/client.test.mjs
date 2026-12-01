@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createClient, buildUrl } from "../dist/client.js";
-import { EXIT } from "../dist/errors.js";
+import { createClient, buildUrl } from "../dist/src/client.js";
+import { EXIT } from "../dist/src/errors.js";
 
 const dir = mkdtempSync(join(tmpdir(), "nalog-client-"));
 process.env.NALOG_CONFIG_DIR = dir;

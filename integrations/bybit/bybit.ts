@@ -14,7 +14,7 @@
  * бухгалтерии. Этот модуль — тонкий транспорт: подпись, страницы, окна дат.
  */
 import { createHmac } from "node:crypto";
-import { ApiError, EXIT, UsageError, exitForStatus } from "../errors.js";
+import { ApiError, EXIT, UsageError, exitForStatus } from "../../src/errors.js";
 
 export const BYBIT_BASE = "https://api.bybit.com";
 export const RECV_WINDOW = "5000";

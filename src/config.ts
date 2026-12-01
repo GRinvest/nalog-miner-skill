@@ -1,9 +1,14 @@
 /**
- * Где живут ключ и локальное состояние.
+ * Где живут ключи и локальное состояние.
  *
- * Ключ НИКОГДА не лежит в репозитории: только ~/.config/nalog/api.key (0600)
- * или переменная окружения NALOG_API_KEY. Здесь же хранится незавершённый
- * запрос (pending) — чтобы повтор после сетевого сбоя не создал дубль сделки.
+ * ВСЕ ключи ВСЕХ сервисов — в ОДНОМ файле ~/.config/nalog/keys.json (0600):
+ * секция на сервис ("nalog", "bybit", ...). По мере добавления интеграций
+ * секции добавляются сюда же. Ключи НИКОГДА не лежат в репозитории.
+ * Легаси-файлы (api.key, bybit.json) читаются как fallback и поглощаются
+ * в keys.json при записи — чтобы остался один файл.
+ *
+ * Здесь же хранится незавершённый запрос (pending) — чтобы повтор после
+ * сетевого сбоя не создал дубль сделки.
  */
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -28,13 +33,44 @@ export function configDir(): string {
   return join(xdg, "nalog");
 }
 
-export function keyFilePath(): string {
-  return join(configDir(), "api.key");
+/** Единый файл ключей всех сервисов. */
+export function keysFilePath(): string {
+  return join(configDir(), "keys.json");
 }
 
 export function baseUrl(override?: string): string {
   const raw = override || process.env.NALOG_API_URL || DEFAULT_BASE_URL;
   return raw.replace(/\/+$/, "");
+}
+
+export function ensureConfigDir(): string {
+  const dir = configDir();
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  return dir;
+}
+
+type KeysFile = Record<string, Record<string, string>>;
+
+function readKeysFile(): KeysFile {
+  const path = keysFilePath();
+  if (!existsSync(path)) return {};
+  try {
+    const parsed = JSON.parse(readFileSync(path, "utf8")) as KeysFile;
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeKeysFile(data: KeysFile): void {
+  ensureConfigDir();
+  const path = keysFilePath();
+  writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`, { mode: 0o600 });
+  chmodSync(path, 0o600);
+}
+
+function modeOf(path: string): string | null {
+  return existsSync(path) ? (statSync(path).mode & 0o777).toString(8).padStart(3, "0") : null;
 }
 
 export interface KeyInfo {
@@ -44,31 +80,30 @@ export interface KeyInfo {
   mode: string | null;
 }
 
+/** Ключ бухгалтерии (секция nalog): env → keys.json → легаси api.key. */
 export function resolveKey(): KeyInfo {
-  const path = keyFilePath();
   const env = process.env.NALOG_API_KEY?.trim();
   if (env) return { key: env, source: "env", path: null, mode: null };
-  if (existsSync(path)) {
-    const key = readFileSync(path, "utf8").trim();
-    const mode = (statSync(path).mode & 0o777).toString(8).padStart(3, "0");
-    if (key) return { key, source: "file", path, mode };
+  const unified = readKeysFile().nalog?.apiKey?.trim();
+  if (unified) {
+    return { key: unified, source: "file", path: keysFilePath(), mode: modeOf(keysFilePath()) };
   }
-  return { key: null, source: "none", path, mode: null };
+  const legacy = join(configDir(), "api.key");
+  if (existsSync(legacy)) {
+    const key = readFileSync(legacy, "utf8").trim();
+    if (key) return { key, source: "file", path: legacy, mode: modeOf(legacy) };
+  }
+  return { key: null, source: "none", path: keysFilePath(), mode: null };
 }
 
-export function ensureConfigDir(): string {
-  const dir = configDir();
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
-  return dir;
-}
-
-/** Записывает ключ с правами 0600. Значение ключа не возвращается и не печатается. */
+/** Записывает ключ бухгалтерии в keys.json (0600); легаси api.key поглощается. */
 export function saveKey(key: string): string {
-  const dir = ensureConfigDir();
-  const path = join(dir, "api.key");
-  writeFileSync(path, `${key.trim()}\n`, { mode: 0o600 });
-  chmodSync(path, 0o600);
-  return path;
+  const keys = readKeysFile();
+  keys.nalog = { ...(keys.nalog ?? {}), apiKey: key.trim() };
+  writeKeysFile(keys);
+  const legacy = join(configDir(), "api.key");
+  if (existsSync(legacy)) unlinkSync(legacy);
+  return keysFilePath();
 }
 
 export interface Pending {
@@ -113,15 +148,11 @@ export function appendHistory(entry: Record<string, unknown>): void {
   }
 }
 
-// --- Bybit и будущие биржи: ключи сервисов живут рядом, вне репозитория ---
+// --- Интеграции: ключи всех сервисов — в том же keys.json, секция на сервис ---
 
 export interface ServiceCreds {
   apiKey: string;
   apiSecret: string;
-}
-
-export function bybitCredsPath(): string {
-  return join(configDir(), "bybit.json");
 }
 
 export interface BybitKeyInfo {
@@ -131,38 +162,63 @@ export interface BybitKeyInfo {
   mode: string | null;
 }
 
+/** Ключи Bybit (секция bybit): env → keys.json → легаси bybit.json. */
 export function resolveBybitCreds(): BybitKeyInfo {
-  const path = bybitCredsPath();
   const envKey = process.env.BYBIT_API_KEY?.trim();
   const envSecret = process.env.BYBIT_API_SECRET?.trim();
   if (envKey && envSecret) {
     return { creds: { apiKey: envKey, apiSecret: envSecret }, source: "env", path: null, mode: null };
   }
-  if (existsSync(path)) {
+  const b = readKeysFile().bybit;
+  if (b?.apiKey && b?.apiSecret) {
+    return {
+      creds: { apiKey: b.apiKey, apiSecret: b.apiSecret },
+      source: "file",
+      path: keysFilePath(),
+      mode: modeOf(keysFilePath()),
+    };
+  }
+  const legacy = join(configDir(), "bybit.json");
+  if (existsSync(legacy)) {
     try {
-      const parsed = JSON.parse(readFileSync(path, "utf8")) as Partial<ServiceCreds>;
-      const mode = (statSync(path).mode & 0o777).toString(8).padStart(3, "0");
-      if (parsed.apiKey && parsed.apiSecret) {
+      const p = JSON.parse(readFileSync(legacy, "utf8")) as Partial<ServiceCreds>;
+      if (p.apiKey && p.apiSecret) {
         return {
-          creds: { apiKey: parsed.apiKey, apiSecret: parsed.apiSecret },
+          creds: { apiKey: p.apiKey, apiSecret: p.apiSecret },
           source: "file",
-          path,
-          mode,
+          path: legacy,
+          mode: modeOf(legacy),
         };
       }
     } catch {
       // повреждённый файл трактуем как отсутствие ключа
     }
   }
-  return { creds: null, source: "none", path, mode: null };
+  return { creds: null, source: "none", path: keysFilePath(), mode: null };
 }
 
-/** Записывает пару ключей Bybit с правами 0600. Секрет не возвращается и не печатается. */
+/** Записывает ключи Bybit в keys.json (0600); легаси bybit.json поглощается. */
 export function saveBybitCreds(creds: ServiceCreds): string {
-  ensureConfigDir();
-  const path = bybitCredsPath();
-  const payload = { apiKey: creds.apiKey.trim(), apiSecret: creds.apiSecret.trim() };
-  writeFileSync(path, `${JSON.stringify(payload, null, 2)}\n`, { mode: 0o600 });
-  chmodSync(path, 0o600);
-  return path;
+  const keys = readKeysFile();
+  keys.bybit = { apiKey: creds.apiKey.trim(), apiSecret: creds.apiSecret.trim() };
+  writeKeysFile(keys);
+  const legacy = join(configDir(), "bybit.json");
+  if (existsSync(legacy)) unlinkSync(legacy);
+  return keysFilePath();
+}
+
+/** Какие сервисы настроены (без значений ключей) — для `nalog keys`. */
+export function listConfiguredServices(): Array<{ service: string; source: string; fields: string[] }> {
+  const out: Array<{ service: string; source: string; fields: string[] }> = [];
+  const nalog = resolveKey();
+  if (nalog.key) out.push({ service: "nalog", source: nalog.source, fields: ["apiKey"] });
+  const bybit = resolveBybitCreds();
+  if (bybit.creds) out.push({ service: "bybit", source: bybit.source, fields: ["apiKey", "apiSecret"] });
+  for (const [name, val] of Object.entries(readKeysFile())) {
+    if (name === "nalog" || name === "bybit") continue;
+    if (val && typeof val === "object" && Object.keys(val).length > 0) {
+      out.push({ service: name, source: "file", fields: Object.keys(val) });
+    }
+  }
+  return out;
 }

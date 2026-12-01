@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { mkdtempSync, statSync } from "node:fs";
+import { mkdtempSync, statSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -10,9 +10,9 @@ import {
   signRequest, buildQuery, exitForRetCode, bybitGet, assertReadOnly,
   fetchAllRows, parseDate, chunkWindows, assertCategory, assertWithdrawType,
   TRADE_WINDOW_MS, ASSET_WINDOW_MS,
-} from "../dist/integrations/bybit.js";
-import { resolveBybitCreds, saveBybitCreds, bybitCredsPath } from "../dist/config.js";
-import { EXIT } from "../dist/errors.js";
+} from "../../dist/integrations/bybit/bybit.js";
+import { resolveBybitCreds, saveBybitCreds, keysFilePath, resolveKey, saveKey } from "../../dist/src/config.js";
+import { EXIT } from "../../dist/src/errors.js";
 
 const dir = mkdtempSync(join(tmpdir(), "nalog-bybit-"));
 process.env.NALOG_CONFIG_DIR = dir;
@@ -140,9 +140,9 @@ test("assertCategory / assertWithdrawType валидируют", () => {
   assert.throws(() => assertWithdrawType("5"), (e) => e.exit === EXIT.usage);
 });
 
-test("saveBybitCreds кладёт bybit.json (600), resolveBybitCreds читает файл", () => {
+test("saveBybitCreds кладёт секцию bybit в keys.json (600), resolveBybitCreds читает", () => {
   const path = saveBybitCreds({ apiKey: "K1", apiSecret: "S1" });
-  assert.equal(path, bybitCredsPath());
+  assert.equal(path, keysFilePath());
   assert.equal((statSync(path).mode & 0o777).toString(8), "600");
   const info = resolveBybitCreds();
   assert.equal(info.source, "file");
@@ -159,8 +159,28 @@ test("resolveBybitCreds: env приоритетнее файла", () => {
   delete process.env.BYBIT_API_SECRET;
 });
 
+test("все ключи в одном keys.json: nalog + bybit", () => {
+  saveKey("cb_live_UNIT");
+  saveBybitCreds({ apiKey: "K2", apiSecret: "S2" });
+  const data = JSON.parse(readFileSync(keysFilePath(), "utf8"));
+  assert.equal(data.nalog.apiKey, "cb_live_UNIT");
+  assert.deepEqual(data.bybit, { apiKey: "K2", apiSecret: "S2" });
+  assert.equal(resolveKey().key, "cb_live_UNIT");
+});
+
+test("легаси api.key читается и поглощается в keys.json при записи", () => {
+  const legacyDir = mkdtempSync(join(tmpdir(), "nalog-legacy-"));
+  process.env.NALOG_CONFIG_DIR = legacyDir;
+  writeFileSync(join(legacyDir, "api.key"), "cb_live_LEGACY\n", { mode: 0o600 });
+  assert.equal(resolveKey().key, "cb_live_LEGACY");
+  saveKey("cb_live_LEGACY");
+  assert.ok(!existsSync(join(legacyDir, "api.key")), "легаси-файл удалён");
+  assert.equal(JSON.parse(readFileSync(join(legacyDir, "keys.json"), "utf8")).nalog.apiKey, "cb_live_LEGACY");
+  process.env.NALOG_CONFIG_DIR = dir;
+});
+
 // --- CLI (spawn, без сети) ---
-const CLI = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
+const CLI = fileURLToPath(new URL("../../dist/src/cli.js", import.meta.url));
 const cliDir = mkdtempSync(join(tmpdir(), "nalog-bybit-cli-"));
 function run(args, { input = "", env = {} } = {}) {
   return spawnSync(process.execPath, [CLI, ...args], {

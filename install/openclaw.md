@@ -26,7 +26,7 @@ cp "$(npm root -g)/nalog-miner-skill/SKILL.md" \
 Ключ создаёт человек: кабинет → Настройки → API (`cb_live_…`).
 
 ```bash
-printf '%s' "$KEY" | nalog key set     # ~/.config/nalog/api.key, права 600
+printf '%s' "$KEY" | nalog key set     # ~/.config/nalog/keys.json (секция nalog), права 600
 nalog doctor                          # ключ, версия API, подписка, периоды
 ```
 

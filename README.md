@@ -11,7 +11,7 @@
 
 ```bash
 npm i -g github:GRinvest/nalog-miner-skill   # Node >= 20, сборка выполняется сама
-printf '%s' "$KEY" | nalog key set           # ключ в ~/.config/nalog/api.key (600)
+printf '%s' "$KEY" | nalog key set           # ключ в ~/.config/nalog/keys.json (секция nalog, 600)
 nalog doctor                                 # ключ, версия API, подписка, периоды
 ```
 
@@ -41,36 +41,31 @@ nalog retry            # безопасный повтор после сетев
 - Тело проверяется по контракту **до отправки**: суммы строками, обязательные поля,
   перечисления, лишние ключи.
 
-## Bybit — история сделок, вводов, выводов (только чтение)
+## Интеграции сервисов
 
-Первая биржевая интеграция. **Ключ строго read-only** — без прав торговли,
-вывода и переводов. Интеграция не умеет торговать: в коде только 4 GET-эндпоинта,
-ни одного POST. CLI проверяет ключ через `query-api` и отказывает, если он не
-read-only (код 3).
+Каждая интеграция — отдельная папка `integrations/<сервис>/` со своим README
+(инструкция), кодом и тестами. Корневой `SKILL.md` описывает только бухгалтерию
+и ссылается на интеграции — сервисов будут сотни, в один навык их не писать.
 
-```bash
-echo '{"apiKey":"…","apiSecret":"…"}' | nalog bybit key set   # ~/.config/nalog/bybit.json, 600
-nalog bybit doctor                                           # readOnly=1, без прав записи
-nalog bybit trades --category spot --from 2026-11-01 --to 2026-11-30
-nalog bybit deposits --coin USDT --from 2026-11-01 --to 2026-11-30
-nalog bybit withdrawals --withdraw-type 2 --from 2026-11-01 --to 2026-11-30
-```
+- **Bybit** (готово, только чтение: сделки, вводы, выводы; ключ строго read-only) —
+  [`integrations/bybit/README.md`](integrations/bybit/README.md).
+- Каталог и правила добавления — [`integrations/README.md`](integrations/README.md).
 
-Диапазон сам режется на окна под лимиты Bybit: сделки ≤7 дней, вводы/выводы <30 дней.
-`rows` — сырые записи Bybit; курсы/налоги считает сервер бухгалтерии. Как переносить
-факты в журнал — в [`SKILL.md`](SKILL.md), раздел 8.
+Ключи всех сервисов — в одном файле `~/.config/nalog/keys.json` (600), секция на
+сервис. `nalog keys` показывает настроенные сервисы без значений ключей.
 
 ## Устройство
 
 ```
 SKILL.md                  навык для агента: правила, сценарии, команды
-src/                      TypeScript: config, contract, client, cli, errors
-src/integrations/bybit.ts Bybit: только чтение, белый список GET-путей
+src/                      ядро бухгалтерии: config, contract, client, cli, errors
+integrations/             интеграции: папка на сервис (README + код + тесты)
+integrations/bybit/       Bybit: только чтение, белый список GET-путей
 dist/                     сборка (создаётся при установке)
 api/openapi.json          снимок контракта с прода — не правится руками
 api/CHANGELOG.md          что менялось в контракте API
 scripts/check-contract.mjs  гейт дрейфа: снимок против живого API
-test/                     юнит-тесты контракта, транспорта, CLI и Bybit
+test/                     юнит-тесты ядра (тесты Bybit — в integrations/bybit/)
 install/                  подключение в конкретный харнесс
 ```
 
@@ -83,7 +78,7 @@ install/                  подключение в конкретный хар�
 npm run check:contract          # снимок против прода; код 1 = сервер ушёл вперёд
 npm run check:contract -- --write   # обновить снимок, затем api_version в SKILL.md
 npm run gen:types               # типы из снимка
-npm test                        # сборка + 53 теста
+npm test                        # сборка + 55 тестов
 ```
 
 `nalog doctor` сверяет `api_version` навыка с версией сервера и говорит, когда
@@ -98,7 +93,7 @@ npm test                        # сборка + 53 теста
 ## Куда растёт
 
 Первый слой — бухгалтерия. Первая биржевая интеграция — **Bybit** (только чтение:
-сделки, вводы, выводы) в `src/integrations/bybit.ts`. Дальше добавляются другие
+сделки, вводы, выводы) в `integrations/bybit/`. Дальше добавляются другие
 биржи, пулы и блокчейны, чтобы агент мог пройти всю цепочку «добыл → отправил →
 продал → вывел» и записать фактические данные, а не пересказ.
 

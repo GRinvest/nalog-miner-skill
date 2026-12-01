@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { apiVersion, parseId, resource, validateDraft } from "../dist/contract.js";
+import { apiVersion, parseId, resource, validateDraft } from "../dist/src/contract.js";
 
 const mining = {
   opDate: "2026-12-01",

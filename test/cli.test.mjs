@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const CLI = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
+const CLI = fileURLToPath(new URL("../dist/src/cli.js", import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), "nalog-cli-"));
 
 function run(args, { input = "", env = {} } = {}) {
@@ -95,7 +95,7 @@ test("key set кладёт ключ с правами 600 и не печатае
   assert.equal(body.ok, true);
   assert.equal(body.mode, "600");
   assert.equal((statSync(body.path).mode & 0o777).toString(8), "600");
-  assert.equal(readFileSync(body.path, "utf8").trim(), secret);
+  assert.equal(JSON.parse(readFileSync(body.path, "utf8")).nalog.apiKey, secret);
   assert.ok(!r.stdout.includes(secret), "ключ не должен попадать в stdout");
 });
 

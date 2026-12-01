@@ -27,7 +27,7 @@ let cached: OpenApiSpec | null = null;
 
 export function spec(): OpenApiSpec {
   if (!cached) {
-    const url = new URL("../api/openapi.json", import.meta.url);
+    const url = new URL("../../api/openapi.json", import.meta.url);
     cached = JSON.parse(readFileSync(url, "utf8")) as OpenApiSpec;
   }
   return cached;

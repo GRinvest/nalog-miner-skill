@@ -10,8 +10,8 @@ import { readFileSync } from "node:fs";
 import {
   KEY_PREFIX,
   baseUrl,
-  bybitCredsPath,
-  keyFilePath,
+  keysFilePath,
+  listConfiguredServices,
   readPending,
   resolveBybitCreds,
   resolveKey,
@@ -30,7 +30,7 @@ import {
   parseDate,
   preflightReadOnly,
   type KeyInfoResult,
-} from "./integrations/bybit.js";
+} from "../integrations/bybit/bybit.js";
 import {
   apiVersion,
   assertMethod,
@@ -118,7 +118,7 @@ function client(flags: Flags) {
     throw new ApiError(
       401,
       `ключ не найден. Создай его в кабинете (Настройки → API) и положи: printf '%s' "$KEY" | nalog key set` +
-        ` (файл ${keyFilePath()}, права 600). Либо задай NALOG_API_KEY.`,
+        ` (файл ${keysFilePath()}, секция nalog, права 600). Либо задай NALOG_API_KEY.`,
       EXIT.auth,
     );
   }
@@ -137,8 +137,9 @@ function listQuery(args: Args): Record<string, string | number | undefined> {
 const HELP = `nalog — учёт майнинга «Крипто Бухгалтерия» (https://nalogminer.ru)
 
 Первый запуск:
-  printf '%s' "$KEY" | nalog key set     # ключ в ~/.config/nalog/api.key (600), не в репо
+  printf '%s' "$KEY" | nalog key set     # ключ в ~/.config/nalog/keys.json (секция nalog, 600), не в репо
   nalog doctor                          # ключ, версия API, подписка, граница закрытых периодов
+  nalog keys                            # какие сервисы настроены (без значений ключей)
 
 Чтение:
   nalog me | balances | periods
@@ -158,8 +159,8 @@ const HELP = `nalog — учёт майнинга «Крипто Бухгалт�
   nalog pending                         # незавершённый запрос, если есть
   nalog retry                           # повтор с ТЕМ ЖЕ ключом: дубль не создастся
 
-Bybit (только чтение, ключ строго read-only):
-  echo '{"apiKey":"…","apiSecret":"…"}' | nalog bybit key set   # ~/.config/nalog/bybit.json (600)
+Bybit (только чтение, ключ строго read-only; подробности: integrations/bybit/README.md):
+  echo '{"apiKey":"…","apiSecret":"…"}' | nalog bybit key set   # keys.json, секция bybit (600)
   nalog bybit doctor                      # проверка: ключ read-only, без прав записи
   nalog bybit trades --category spot --from 2026-11-01 --to 2026-11-30
   nalog bybit deposits --coin USDT --from 2026-11-01 --to 2026-11-30
@@ -168,7 +169,7 @@ Bybit (только чтение, ключ строго read-only):
 Прочее:
   nalog call GET /journal --query limit=5
   nalog add journal --json '...' --dry-run
-  nalog version | help
+  nalog keys | version | help
 
 Флаги: --json --file --query k=v --limit --offset --idem KEY --dry-run --base-url URL --yes
 Коды выхода: 0 успех · 2 данные/правило · 3 ключ · 4 лимит · 5 исход неизвестен (nalog retry) · 6 ошибка вызова
@@ -191,7 +192,7 @@ async function run(): Promise<number> {
 
     case "version": {
       const pkg = JSON.parse(
-        readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+        readFileSync(new URL("../../package.json", import.meta.url), "utf8"),
       ) as { version?: string };
       out({ package: pkg.version ?? null, api: apiVersion() });
       return EXIT.ok;
@@ -215,7 +216,7 @@ async function run(): Promise<number> {
       if (!info.key) {
         throw new ApiError(
           401,
-          `ключ не найден: printf '%s' "$KEY" | nalog key set (файл ${keyFilePath()})`,
+          `ключ не найден: printf '%s' "$KEY" | nalog key set (файл ${keysFilePath()})`,
           EXIT.auth,
         );
       }
@@ -372,6 +373,11 @@ async function run(): Promise<number> {
       return EXIT.ok;
     }
 
+    case "keys": {
+      out({ file: keysFilePath(), services: listConfiguredServices() });
+      return EXIT.ok;
+    }
+
     case "bybit":
       return runBybit(args);
 
@@ -414,7 +420,7 @@ async function runBybit(args: Args): Promise<number> {
       401,
       `ключ Bybit не найден. Попроси человека создать READ-ONLY ключ (Bybit → API Management, ` +
         `без прав торговли/вывода/переводов) и передай: echo '{"apiKey":"…","apiSecret":"…"}' | nalog bybit key set ` +
-        `(файл ${bybitCredsPath()}, права 600). Либо BYBIT_API_KEY + BYBIT_API_SECRET.`,
+        `(файл ${keysFilePath()}, секция bybit, права 600). Либо BYBIT_API_KEY + BYBIT_API_SECRET.`,
       EXIT.auth,
     );
   }

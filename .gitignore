@@ -6,6 +6,7 @@ dist/
 # Секреты: ключи живут ВНЕ репозитория (~/.config/nalog/), здесь их быть не должно
 *.key
 bybit.json
+keys.json
 keys/
 .env
 .env.*

@@ -22,7 +22,7 @@ node dist/cli.js doctor      # все команды в этом виде
 Человек создаёт ключ в кабинете: Настройки → API (`cb_live_…`).
 
 ```bash
-printf '%s' "$KEY" | nalog key set     # ~/.config/nalog/api.key, права 600
+printf '%s' "$KEY" | nalog key set     # ~/.config/nalog/keys.json (секция nalog), права 600
 nalog doctor
 ```
 

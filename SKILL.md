@@ -4,7 +4,7 @@ description: >-
   Учёт майнинга в «Крипто Бухгалтерия» (https://nalogminer.ru): добыча, переводы,
   обмены, продажи за рубли, показания электросчётчиков. Используй, когда человек
   говорит «добыл», «отправил на биржу», «продал», «вывел», «внеси показания».
-  Читает историю сделок, вводов и выводов Bybit (только read-only ключ).
+  Интеграции бирж и сервисов — отдельные README в integrations/ (раздел 8).
 api_version: "1.1.0"
 repository: https://github.com/GRinvest/nalog-miner-skill
 ---
@@ -19,7 +19,7 @@ repository: https://github.com/GRinvest/nalog-miner-skill
 
 ```bash
 npm i -g github:GRinvest/nalog-miner-skill    # Node >= 20, сборка выполняется сама
-nalog version                                # {"package":"1.1.0","api":"1.1.0"}
+nalog version                                # {"package":"1.3.0","api":"1.1.0"}
 ```
 
 Без глобальной установки:
@@ -27,7 +27,7 @@ nalog version                                # {"package":"1.1.0","api":"1.1.0"}
 ```bash
 git clone git@github.com:GRinvest/nalog-miner-skill.git && cd nalog-miner-skill
 npm install                                  # соберёт dist/
-node dist/cli.js doctor                      # дальше все команды так же
+node dist/src/cli.js doctor                      # дальше все команды так же
 ```
 
 ## 2. Ключ и проверка готовности
@@ -36,7 +36,7 @@ node dist/cli.js doctor                      # дальше все команд�
 Никогда не выдумывай ключ. Если ключа нет — попроси человека создать и передать.
 
 ```bash
-printf '%s' "$KEY" | nalog key set     # кладёт в ~/.config/nalog/api.key, права 600
+printf '%s' "$KEY" | nalog key set     # кладёт в ~/.config/nalog/keys.json (секция nalog), права 600
 nalog doctor                           # ключ, версия API, подписка, закрытые периоды
 ```
 
@@ -45,6 +45,10 @@ nalog doctor                           # ключ, версия API, подпи�
 
 Ключ живёт вне репозитория. Не кладй его в файлы проекта, в аргументы команд
 (видны в `ps` и истории) и в логи. Альтернатива файлу — `NALOG_API_KEY`.
+
+**Все ключи всех сервисов — в одном файле** `~/.config/nalog/keys.json` (600),
+секция на сервис (`nalog`, `bybit`, …). `nalog keys` показывает, какие сервисы
+настроены, без значений ключей.
 
 ## 3. Как читать результат
 
@@ -160,7 +164,7 @@ nalog archive 3 | nalog restore 3       # счётчик
 nalog pending | nalog retry             # незавершённый запрос и его безопасный повтор
 nalog call GET /journal --query limit=5 # любой путь контракта, если команды не хватает
 nalog add journal --json '{…}' --dry-run
-nalog version | help
+nalog keys | version | help
 ```
 
 Флаги: `--json` `--file` `--query k=v` `--limit` `--offset` `--idem KEY` `--dry-run` `--base-url URL` `--yes`.
@@ -177,70 +181,20 @@ nalog version | help
 
 Лимит API: 120 запросов в минуту на ключ.
 
-## 8. Bybit — история сделок, вводов, выводов (ТОЛЬКО ЧТЕНИЕ)
+## 8. Интеграции сервисов (биржи, пулы, блокчейны)
 
-> **Ключ проси у человека ТОЛЬКО read-only.** Без прав торговли, вывода и
-> переводов. Никогда не проси write-ключ и не предлагай его создать. Эта
-> интеграция не умеет торговать/выводить — в коде нет ни одного POST-пути,
-> только 4 GET-эндпоинта. Если ключ не read-only — CLI откажет (код 3).
+Этот навык описывает ТОЛЬКО бухгалтерию. Интеграции — отдельные сервисы, каждый
+в своей папке `integrations/<сервис>/` со своим README. Не дописывай интеграции
+в этот файл и не изобретай свой клиент для сервиса — читай его README.
 
-Как человек создаёт ключ: Bybit → API Management → Create New Key →
-**Read-Only** (system-generated, HMAC), права не выбирать, IP-whitelist по
-желанию. Передаёт агенту `apiKey` + `apiSecret`.
+Каталог и правила добавления: [`integrations/README.md`](integrations/README.md).
 
-```bash
-echo '{"apiKey":"…","apiSecret":"…"}' | nalog bybit key set   # ~/.config/nalog/bybit.json, 600
-nalog bybit doctor          # проверяет: readOnly=1 и нет прав записи; иначе код 3
-```
+| Сервис | Что умеет | README |
+|---|---|---|
+| Bybit | только чтение: история сделок, вводов, выводов; ключ строго read-only | [`integrations/bybit/README.md`](integrations/bybit/README.md) |
 
-Ключ живёт вне репозитория (`~/.config/nalog/bybit.json`, 600) либо
-`BYBIT_API_KEY` + `BYBIT_API_SECRET`. Не класть в репо, аргументы команд, логи.
-
-### Команды
-
-```bash
-nalog bybit trades --category spot --from 2026-11-01 --to 2026-11-30 [--symbol BTCUSDT] [--base-coin BTC]
-nalog bybit deposits --coin USDT --from 2026-11-01 --to 2026-11-30
-nalog bybit withdrawals --withdraw-type 2 --from 2026-11-01 --to 2026-11-30
-```
-
-- `--from`/`--to` (ГГГГ-ММ-ДД) задаются вместе либо оба опускаются. Диапазон
-  сам режется на окна под лимиты API: сделки ≤7 дней, вводы/выводы <30 дней.
-- `--category`: `spot` (по умолчанию), `linear`, `inverse`, `option`.
-- `--withdraw-type`: `0` on-chain, `1` off-chain (внутренние), `2` все (по умолчанию).
-- `--max-pages N` — предохранитель пагинации (по умолчанию 50). `truncated:true`
-  в ответе значит «есть ещё страницы» — сузь диапазон или подними лимит.
-- Вывод: `{source:"bybit", kind, count, pages, truncated, windows, rows}`.
-  `rows` — сырые записи Bybit, без пересчёта. Курсы/налоги считает сервер бухгалтерии.
-
-### Как переносить факты в бухгалтерию
-
-Bybit-история — это **доказательства**, а не готовые записи. Агент берёт из неё
-факт и записывает через `nalog add journal` (раздел 5), соблюдая все правила
-раздела 4 (суммы строками, кошелёк обязателен, txid, закрытые периоды).
-
-- **Сделки** (`trades`, execution/list): `side` Buy/Sell, `execPrice`, `execQty`,
-  `execFee`, `feeCurrency`, `execTime` (ms), `symbol`, `orderId`, `execId`.
-  Крипто→крипто обмен на споте → `type:"swap"`, `txid` = `execId`/`orderId`.
-  Продажа за рубли на Bybit идёт через P2P — этот read-only API его не отдаёт;
-  `rubReceived` спроси у человека (сколько фактически пришло на карту).
-- **Вводы** (`deposits`, deposit/query-record): `coin`, `chain`, `amount`, `txID`,
-  `status`, `successAt`, `toAddress` → `type:"transfer"` НА биржу, `txid` = `txID`.
-  Записывай как завершённый факт только `status:3` (success) или `10012`.
-  `1`/`2` — в процессе, `4` — failed, `7xxxx` — rollback: не записывать как приход.
-- **Выводы** (`withdrawals`, withdraw/query-record): `coin`, `chain`, `amount`,
-  `withdrawFee`, `txID`, `status` (строка), `toAddress`, `createTime`, `withdrawId`,
-  `withdrawType` → `type:"transfer"` С биржи, `txid` = `txID`. Завершённый факт —
-  `status:"success"`; при failed/cancelled `txID` пуст — не записывать.
-
-Дата операции из ms-полей (`execTime`/`successAt`/`createTime`) → ГГГГ-ММ-ДД.
-Перед записью — `nalog balances` и `nalog periods` (закрытый период не трогаем).
-
-### Ошибки и гео
-
-- Код 3 — ключ не read-only / неверный / отозван. Попроси человека пересоздать
-  именно Read-Only ключ.
-- Код 4 — лимит Bybit; CLI сам уважает `Retry-After`.
-- HTTP 403 от Bybit — IP в запрещённой локации (US/материковый Китай) либо ключ
-  без доступа. Нужен выход в поддерживаемой стране.
-- `retCode != 0` — текст `retMsg` отдаётся как есть, читай и исправляй.
+Когда человек говорит «возьми историю с Bybit» (или другого сервиса) — открой
+README интеграции и работай по нему. Команды интеграций встроены в тот же CLI
+(`nalog bybit …`). Ключи всех сервисов — в одном файле `~/.config/nalog/keys.json`
+(секция на сервис, права 600, вне репозитория); `nalog keys` показывает, какие
+сервисы настроены, без значений ключей.
