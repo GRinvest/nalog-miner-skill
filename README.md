@@ -49,6 +49,8 @@ nalog retry            # безопасный повтор после сетев
 
 - **Bybit** (готово, только чтение: сделки, вводы, выводы; ключ строго read-only) —
   [`integrations/bybit/README.md`](integrations/bybit/README.md).
+- **SafeTrade** (готово, только чтение: сделки, вводы, выводы; белый список GET,
+  ключ с минимальными правами) — [`integrations/safetrade/README.md`](integrations/safetrade/README.md).
 - Каталог и правила добавления — [`integrations/README.md`](integrations/README.md).
 
 Ключи всех сервисов — в одном файле `~/.config/nalog/keys.json` (600), секция на
@@ -61,6 +63,7 @@ SKILL.md                  навык для агента: правила, сце
 src/                      ядро бухгалтерии: config, contract, client, cli, errors
 integrations/             интеграции: папка на сервис (README + код + тесты)
 integrations/bybit/       Bybit: только чтение, белый список GET-путей
+integrations/safetrade/   SafeTrade: только чтение, HMAC nonce+kid, swagger-снимок
 dist/                     сборка (создаётся при установке)
 api/openapi.json          снимок контракта с прода — не правится руками
 api/CHANGELOG.md          что менялось в контракте API
@@ -78,7 +81,7 @@ install/                  подключение в конкретный хар�
 npm run check:contract          # снимок против прода; код 1 = сервер ушёл вперёд
 npm run check:contract -- --write   # обновить снимок, затем api_version в SKILL.md
 npm run gen:types               # типы из снимка
-npm test                        # сборка + 55 тестов
+npm test                        # сборка + 73 теста
 ```
 
 `nalog doctor` сверяет `api_version` навыка с версией сервера и говорит, когда

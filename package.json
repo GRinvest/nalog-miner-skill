@@ -1,6 +1,6 @@
 {
   "name": "nalog-miner-skill",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Агентский навык и CLI для «Крипто Бухгалтерия» (nalogminer.ru): добыча, переводы, обмены, продажи, показания счётчиков.",
   "license": "MIT",
   "type": "module",

@@ -1,0 +1,2477 @@
+{
+    "swagger": "2.0",
+    "info": {
+        "description": "API Documentation for the safe.trade REST API\n\n# Endpoint URL\n\n`https://safe.trade/api/v2`\n\n# Authentication\n\nPrivate endpoints are called with an API key and an HMAC-SHA256 signed request. Create the key in your account's API settings; your account must have 2FA enabled, and the key's secret is shown only once.\n\n## Headers\n\n| Header | Value |\n|---|---|\n| `X-Auth-Apikey` | Your API key (`kid`) |\n| `X-Auth-Nonce` | Current Unix time in **milliseconds** (`1761552000123`) or **microseconds** (`1761552000123456`). Use microseconds when sending the same request many times a second |\n| `X-Auth-Signature` | `hex(HMAC-SHA256(secret, nonce + kid))`, lowercase hex |\n\n`nonce + kid` is the nonce as a decimal string immediately followed by the key, with no separator. For nonce `1761552000123` and key `a1b2c3d4e5f6a7b8` the signed message is `1761552000123a1b2c3d4e5f6a7b8`.\n\n## Authentication errors\n\nAll of these are returned with HTTP `401`.\n\n| Error | Meaning |\n|---|---|\n| `authz.invalid_nonce` | Nonce missing, not a positive integer, or this request was already sent |\n| `authz.nonce_expired` | Nonce more than 5 seconds away from server time |\n| `authz.invalid_signature` | Signature does not match, or unknown API key |\n| `authz.apikey_not_active` | API key is disabled |\n| `authz.apikey_untrusted_ip` | Request IP is not in the key's trusted IPs |\n\n## Examples\n\nEach example reads the balances, then places a limit order.\n\n### curl\n\n```bash\nAPI_KEY=\"your-api-key\"\nAPI_SECRET=\"your-api-secret\"\n\nsign() {\n  NONCE=$(date +%s%3N) # milliseconds; on macOS use gdate from coreutils\n  SIGNATURE=$(printf '%s' \"${NONCE}${API_KEY}\" | openssl dgst -sha256 -hmac \"$API_SECRET\" | awk '{print $NF}')\n}\n\nsign\ncurl https://safe.trade/api/v2/trade/account/balances/spot \\\n  -H \"X-Auth-Apikey: $API_KEY\" \\\n  -H \"X-Auth-Nonce: $NONCE\" \\\n  -H \"X-Auth-Signature: $SIGNATURE\"\n\nsign\ncurl -X POST https://safe.trade/api/v2/trade/market/orders \\\n  -H \"X-Auth-Apikey: $API_KEY\" \\\n  -H \"X-Auth-Nonce: $NONCE\" \\\n  -H \"X-Auth-Signature: $SIGNATURE\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"market\":\"btcusdt\",\"side\":\"buy\",\"price\":50000,\"amount\":0.001}'\n```\n\n### Python\n\n```python\nimport hashlib\nimport hmac\nimport threading\nimport time\n\nimport requests\n\nAPI_URL = \"https://safe.trade/api/v2\"\nAPI_KEY = \"your-api-key\"\nAPI_SECRET = \"your-api-secret\"\n\n_lock = threading.Lock()\n_last_nonce = 0\n\n\ndef next_nonce():\n    # One counter per key, shared by every thread, so no two requests reuse a nonce.\n    global _last_nonce\n    with _lock:\n        _last_nonce = max(int(time.time() * 1000), _last_nonce + 1)\n        return str(_last_nonce)\n\n\ndef request(method, path, **kwargs):\n    nonce = next_nonce()\n    signature = hmac.new(API_SECRET.encode(), (nonce + API_KEY).encode(), hashlib.sha256).hexdigest()\n    headers = {\n        \"X-Auth-Apikey\": API_KEY,\n        \"X-Auth-Nonce\": nonce,\n        \"X-Auth-Signature\": signature,\n    }\n    response = requests.request(method, API_URL + path, headers=headers, **kwargs)\n    response.raise_for_status()\n    return response.json()\n\n\nprint(request(\"GET\", \"/trade/account/balances/spot\"))\nprint(request(\"POST\", \"/trade/market/orders\", json={\"market\": \"btcusdt\", \"side\": \"buy\", \"price\": 50000, \"amount\": 0.001}))\n```\n\n### JavaScript (Node 18+)\n\n```javascript\nimport { createHmac } from \"node:crypto\";\n\nconst API_URL = \"https://safe.trade/api/v2\";\nconst API_KEY = \"your-api-key\";\nconst API_SECRET = \"your-api-secret\";\n\nlet lastNonce = 0;\n\nfunction nextNonce() {\n  // One counter per key, so no two requests reuse a nonce.\n  lastNonce = Math.max(Date.now(), lastNonce + 1);\n  return String(lastNonce);\n}\n\nasync function request(method, path, body) {\n  const nonce = nextNonce();\n  const signature = createHmac(\"sha256\", API_SECRET).update(nonce + API_KEY).digest(\"hex\");\n\n  const response = await fetch(API_URL + path, {\n    method,\n    headers: {\n      \"X-Auth-Apikey\": API_KEY,\n      \"X-Auth-Nonce\": nonce,\n      \"X-Auth-Signature\": signature,\n      ...(body \u0026\u0026 { \"Content-Type\": \"application/json\" }),\n    },\n    body: body \u0026\u0026 JSON.stringify(body),\n  });\n  if (!response.ok) throw new Error(`${response.status} ${await response.text()}`);\n  return response.json();\n}\n\nconsole.log(await request(\"GET\", \"/trade/account/balances/spot\"));\nconsole.log(await request(\"POST\", \"/trade/market/orders\", { market: \"btcusdt\", side: \"buy\", price: 50000, amount: 0.001 }));\n```\n\n### Go\n\n```go\npackage main\n\nimport (\n\t\"bytes\"\n\t\"crypto/hmac\"\n\t\"crypto/sha256\"\n\t\"encoding/hex\"\n\t\"fmt\"\n\t\"io\"\n\t\"net/http\"\n\t\"strconv\"\n\t\"sync\"\n\t\"time\"\n)\n\nconst (\n\tapiURL    = \"https://safe.trade/api/v2\"\n\tapiKey    = \"your-api-key\"\n\tapiSecret = \"your-api-secret\"\n)\n\nvar (\n\tnonceMu   sync.Mutex\n\tlastNonce int64\n)\n\n// nextNonce hands out one counter per key, shared by every goroutine, so no\n// two requests reuse a nonce.\nfunc nextNonce() string {\n\tnonceMu.Lock()\n\tdefer nonceMu.Unlock()\n\n\tlastNonce = max(time.Now().UnixMilli(), lastNonce+1)\n\treturn strconv.FormatInt(lastNonce, 10)\n}\n\nfunc request(method, path string, body []byte) ([]byte, error) {\n\tnonce := nextNonce()\n\tmac := hmac.New(sha256.New, []byte(apiSecret))\n\tmac.Write([]byte(nonce + apiKey))\n\n\treq, err := http.NewRequest(method, apiURL+path, bytes.NewReader(body))\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\treq.Header.Set(\"X-Auth-Apikey\", apiKey)\n\treq.Header.Set(\"X-Auth-Nonce\", nonce)\n\treq.Header.Set(\"X-Auth-Signature\", hex.EncodeToString(mac.Sum(nil)))\n\tif body != nil {\n\t\treq.Header.Set(\"Content-Type\", \"application/json\")\n\t}\n\n\tres, err := http.DefaultClient.Do(req)\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\tdefer res.Body.Close()\n\n\tdata, err := io.ReadAll(res.Body)\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\tif res.StatusCode \u003e= 300 {\n\t\treturn nil, fmt.Errorf(\"%d %s\", res.StatusCode, data)\n\t}\n\treturn data, nil\n}\n\nfunc main() {\n\tbalances, err := request(\"GET\", \"/trade/account/balances/spot\", nil)\n\tfmt.Println(string(balances), err)\n\n\torder, err := request(\"POST\", \"/trade/market/orders\", []byte(`{\"market\":\"btcusdt\",\"side\":\"buy\",\"price\":50000,\"amount\":0.001}`))\n\tfmt.Println(string(order), err)\n}\n```\n\nMore examples: [github.com/safetrade-exchange/example-client](https://github.com/safetrade-exchange/example-client)\n\n# Error Codes\n\n| Error Code | Message | Details |\n|---|---|---|\n| 400 | Bad Request | Server cannot process request is perceived to be a client error |\n| 401 | Unauthorized | Must be authenticated |\n| 403 | Forbidden | |\n| 404 | Not Found | Record not found |\n| 422 | Unprocessable Entity | Input not valid |\n| 500 | Internal Server Error | |\n\n# Websocket channels\n\n| Channel | Type | Description |\n|---|---|---|\n| `global.tickers` | Public | Get list tickers by market |\n| `\u003cmarket\u003e.trades` | Public | Get list trades in market |\n| `\u003cmarket\u003e.depth` | Public | Get depth in market |\n| `order` | Private | Get your orders lastest |\n| `trade` | Private | Get your trades lastest |\n| `balance` | Private | Get your balances lastest |\n| `deposit` | Private | Get your deposits lastest |\n| `withdraw` | Private | Get your withdraws lastest |\n",
+        "title": "Safe Trade REST API",
+        "contact": {},
+        "version": "1.0"
+    },
+    "host": "safe.trade",
+    "basePath": "/api/v2",
+    "paths": {
+        "/trade/account/balances/spot": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Account"
+                ],
+                "summary": "Get list of spot accounts",
+                "responses": {
+                    "200": {
+                        "description": "List of spot accounts",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/entities.Account"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/account/beneficiaries": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Account"
+                ],
+                "summary": "Get beneficiaries",
+                "parameters": [
+                    {
+                        "enum": [
+                            "pending",
+                            "active",
+                            "disabled"
+                        ],
+                        "type": "string",
+                        "description": "State beneficiary",
+                        "name": "state",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Blockchain Key",
+                        "name": "blockchain_key",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Such as 'usdt'",
+                        "name": "currency_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 1,
+                        "description": "Page",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 100,
+                        "description": "Limit",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "List beneficiaries",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/entities.Beneficiary"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/account/deposit_address/{currency_id}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Account"
+                ],
+                "summary": "Get deposit address",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Such as 'usdt'",
+                        "name": "currency_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Network",
+                        "name": "network",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Deposit address information",
+                        "schema": {
+                            "$ref": "#/definitions/entities.DepositAddress"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/account/deposits": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Account"
+                ],
+                "summary": "Get list deposit",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Such as 'usdt'",
+                        "name": "currency",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "submitted",
+                            "canceled",
+                            "rejected",
+                            "accepted",
+                            "processing",
+                            "skipped",
+                            "collecting",
+                            "collected",
+                            "fee_collecting",
+                            "fee_processing",
+                            "fee_collected",
+                            "errored"
+                        ],
+                        "type": "string",
+                        "description": "Status",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Blockchain Key",
+                        "name": "blockchain_key",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 1,
+                        "description": "Page",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 100,
+                        "description": "Limit",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Order By",
+                        "name": "order_by",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "asc",
+                            "desc"
+                        ],
+                        "type": "string",
+                        "description": "Ordering",
+                        "name": "ordering",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Unix second timestamp. Such like 1691239429",
+                        "name": "time_from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Unix second timestamp. Such like 1691239429",
+                        "name": "time_to",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "List deposits",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/entities.Deposit"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/account/deposits/{txid}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Account"
+                ],
+                "summary": "Get deposit by TxID",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "TxID",
+                        "name": "txid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Deposit information",
+                        "schema": {
+                            "$ref": "#/definitions/entities.Deposit"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/account/members/me": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Account"
+                ],
+                "summary": "Get current member",
+                "responses": {
+                    "200": {
+                        "description": "Current member information",
+                        "schema": {
+                            "$ref": "#/definitions/entities.Member"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/account/withdraws": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Account"
+                ],
+                "summary": "Get list withdraw",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Such as 'usdt'",
+                        "name": "currency",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "onchain",
+                            "internal"
+                        ],
+                        "type": "string",
+                        "description": "Type",
+                        "name": "type",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "prepared",
+                            "canceled",
+                            "accepted",
+                            "skipped",
+                            "to_reject",
+                            "rejected",
+                            "processing",
+                            "under_review",
+                            "succeed",
+                            "failed",
+                            "errored",
+                            "confirming"
+                        ],
+                        "type": "string",
+                        "description": "Status",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Blockchain Key",
+                        "name": "blockchain_key",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Rid",
+                        "name": "rid",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 1,
+                        "description": "Page",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 100,
+                        "description": "Limit",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Order By",
+                        "name": "order_by",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "asc",
+                            "desc"
+                        ],
+                        "type": "string",
+                        "description": "Ordering",
+                        "name": "ordering",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Unix second timestamp. Such like 1691239429",
+                        "name": "time_from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Unix second timestamp. Such like 1691239429",
+                        "name": "time_to",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "List withdraws",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/entities.Withdraw"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Account"
+                ],
+                "summary": "Create withdraw",
+                "parameters": [
+                    {
+                        "description": "Request body",
+                        "name": "Request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/account.CreateWithdrawParams"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Create withdraw",
+                        "schema": {
+                            "$ref": "#/definitions/entities.Withdraw"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/account/withdraws/generate_code": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Account"
+                ],
+                "summary": "Generate withdraw code",
+                "parameters": [
+                    {
+                        "description": "Request body",
+                        "name": "Request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/account.GenerateWithdrawCodeParams"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Generate withdraw code",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.StatusResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/market/orders": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Market"
+                ],
+                "summary": "Get orders",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Such as 'btcusdt'",
+                        "name": "market",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "csv",
+                        "description": "State includes: rejected, cancel, pending, wait, done",
+                        "name": "state",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "csv",
+                        "description": "Type includes: limit, market, market_quote, stop_limit",
+                        "name": "type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "csv",
+                        "description": "Side includes: buy, sell",
+                        "name": "side",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Base Unit",
+                        "name": "base_unit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Quote Unit",
+                        "name": "quote_unit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 1,
+                        "description": "Page",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 100,
+                        "description": "Limit",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Order By",
+                        "name": "order_by",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "asc",
+                            "desc"
+                        ],
+                        "type": "string",
+                        "description": "Ordering",
+                        "name": "ordering",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Unix second timestamp. Such like 1691239429",
+                        "name": "time_from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Unix second timestamp. Such like 1691239429",
+                        "name": "time_to",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Get orders",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/entities.Order"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Market"
+                ],
+                "summary": "Create order",
+                "parameters": [
+                    {
+                        "description": "Request body",
+                        "name": "Request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/market.CreateOrderParams"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Create order",
+                        "schema": {
+                            "$ref": "#/definitions/entities.Order"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/market/orders/cancel": {
+            "post": {
+                "description": "Cancels every pending or open order of the member on one market, or on all markets with market=all. Optionally one side only.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Market"
+                ],
+                "summary": "Cancel open orders",
+                "parameters": [
+                    {
+                        "description": "Request body",
+                        "name": "Request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/market.CancelOrdersParams"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Cancellation queued for every matching order",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.StatusResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Cancellation could not be queued",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/market/orders/{id}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Market"
+                ],
+                "summary": "Get order",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Get order",
+                        "schema": {
+                            "$ref": "#/definitions/entities.Order"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/market/orders/{id}/cancel": {
+            "post": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Market"
+                ],
+                "summary": "Cancel order",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Cancel order",
+                        "schema": {
+                            "$ref": "#/definitions/entities.Order"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/market/trades": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Market"
+                ],
+                "summary": "Get trades",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Such as 'btcusdt'",
+                        "name": "market",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "csv",
+                        "description": "Side includes: buy, sell",
+                        "name": "side",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 1,
+                        "description": "Page",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 100,
+                        "description": "Limit",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Order By",
+                        "name": "order_by",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "asc",
+                            "desc"
+                        ],
+                        "type": "string",
+                        "description": "Ordering",
+                        "name": "ordering",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Unix second timestamp. Such like 1691239429",
+                        "name": "time_from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Unix second timestamp. Such like 1691239429",
+                        "name": "time_to",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Get trades",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/market_entities.Trade"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/market/trades/{id}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Market"
+                ],
+                "summary": "Get trade",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Get trade",
+                        "schema": {
+                            "$ref": "#/definitions/market_entities.Trade"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/public/currencies": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Public"
+                ],
+                "summary": "Get currencies",
+                "responses": {
+                    "200": {
+                        "description": "Currencies information",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/entities.Currency"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/public/currencies/{id}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Public"
+                ],
+                "summary": "Get currency by ID",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Such like 'usdt'",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Currency information",
+                        "schema": {
+                            "$ref": "#/definitions/entities.Currency"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/public/currencies/{id}/price-history": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Public"
+                ],
+                "summary": "Get price history of a currency for charting",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Such like 'btc'",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "One of 24h, 7d, 1m, 3m, 6m, 1y, all (default 24h)",
+                        "name": "period",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Price history",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/entities.CurrencyPriceHistoryEntity"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/public/marketcap-historical": {
+            "get": {
+                "description": "Daily CoinMarketCap global metrics. Defaults to the last month, at most 12 months per request.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Public"
+                ],
+                "summary": "Get global market cap history",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Unix seconds",
+                        "name": "time_from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Unix seconds",
+                        "name": "time_to",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/entities.MarketCapHistoricalEntity"
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/public/markets": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Public"
+                ],
+                "summary": "Get markets",
+                "responses": {
+                    "200": {
+                        "description": "Markets information",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/entities.Market"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/public/markets/{id}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Public"
+                ],
+                "summary": "Get market by ID",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Such like 'btcusdt'",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Market information",
+                        "schema": {
+                            "$ref": "#/definitions/entities.Market"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/public/markets/{id}/depth": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Public"
+                ],
+                "summary": "Get market depth",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Such like 'btcusdt'",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Limit number asks and bids in depth response",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Market depth information",
+                        "schema": {
+                            "$ref": "#/definitions/public.Depth"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/public/markets/{id}/k-line": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Public"
+                ],
+                "summary": "Get klines in market",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Such like 'btcusdt'",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Period",
+                        "name": "period",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Time from",
+                        "name": "time_from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Time to",
+                        "name": "time_to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 1,
+                        "description": "Page",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 30,
+                        "description": "Limit",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Klines in market",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/public/markets/{id}/trades": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Public"
+                ],
+                "summary": "Get all trades in market",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Such like 'btcusdt'",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Limit",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "All trades in market",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/public_entities.Trade"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/public/order-distribution": {
+            "get": {
+                "description": "Number of exchange-wide trades in the period, split by side.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Public"
+                ],
+                "summary": "Get order distribution",
+                "parameters": [
+                    {
+                        "enum": [
+                            "6h",
+                            "12h",
+                            "24h"
+                        ],
+                        "type": "string",
+                        "description": "Period",
+                        "name": "period",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/entities.OrderDistribution"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/public/tickers": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Public"
+                ],
+                "summary": "Get tickers",
+                "parameters": [
+                    {
+                        "enum": [
+                            "24h",
+                            "48h",
+                            "168h",
+                            "720h"
+                        ],
+                        "type": "string",
+                        "default": "24h",
+                        "description": "Period",
+                        "name": "period",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Ticker information of others market",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "$ref": "#/definitions/ticker.Ticker"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/public/tickers/{market}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Public"
+                ],
+                "summary": "Get ticker by market",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Such like 'btcusdt'",
+                        "name": "market",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Ticker information by market",
+                        "schema": {
+                            "$ref": "#/definitions/ticker.Ticker"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/public/trade-distribution": {
+            "get": {
+                "description": "Counts and quote volume of trades in the period, split by the taker order's side. Exchange-wide unless a market is given.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Public"
+                ],
+                "summary": "Get taker trade distribution",
+                "parameters": [
+                    {
+                        "enum": [
+                            "6h",
+                            "12h",
+                            "24h"
+                        ],
+                        "type": "string",
+                        "description": "Period",
+                        "name": "period",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Market ID, or all",
+                        "name": "market",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/entities.TradeDistribution"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/public/trading_fees": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Public"
+                ],
+                "summary": "Get trading fees",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "default": 1,
+                        "description": "Page",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 100,
+                        "description": "Limit",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Order By",
+                        "name": "order_by",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "asc",
+                            "desc"
+                        ],
+                        "type": "string",
+                        "description": "Ordering",
+                        "name": "ordering",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "List trading fee",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/entities.TradingFee"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/websocket/private": {
+            "get": {
+                "description": "This endpoint is only available to authenticated users. After connect to websocket, you must subscribe to get data",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Websocket"
+                ],
+                "summary": "Private websocket",
+                "parameters": [
+                    {
+                        "description": "Message",
+                        "name": "Message",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/entities.WebsocketMessage"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The data returned is based on your subscription",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/websocket/public": {
+            "get": {
+                "description": "After connect to websocket, you must subscribe to get data",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Websocket"
+                ],
+                "summary": "Public websocket",
+                "parameters": [
+                    {
+                        "description": "Message",
+                        "name": "Message",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/entities.WebsocketMessage"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The data returned is based on your subscription",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/pkg.Error"
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "definitions": {
+        "entities.WebsocketMessage": {
+            "type": "object",
+            "properties": {
+                "event": {
+                    "type": "string",
+                    "enum": [
+                        "subscribe",
+                        "unsubscribe"
+                    ]
+                },
+                "streams": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "entities.Account": {
+            "type": "object",
+            "properties": {
+                "balance": {
+                    "type": "number"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "deposit_addresses": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/entities.DepositAddress"
+                    }
+                },
+                "locked": {
+                    "type": "number"
+                },
+                "type": {
+                    "$ref": "#/definitions/models.AccountType"
+                }
+            }
+        },
+        "entities.Beneficiary": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "blockchain_key": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "currency_id": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "options": {
+                    "$ref": "#/definitions/datatypes.WithdrawOptions"
+                },
+                "state": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "entities.Deposit": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "amount": {
+                    "type": "number"
+                },
+                "blockchain_key": {
+                    "type": "string"
+                },
+                "completed_at": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "credited": {
+                    "type": "boolean"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "fee": {
+                    "type": "number"
+                },
+                "fee_currency": {
+                    "type": "string"
+                },
+                "fee_paid": {
+                    "type": "boolean"
+                },
+                "from_address": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "options": {
+                    "$ref": "#/definitions/datatypes.DepositOptions"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "txid": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "entities.DepositAddress": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "currencies": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "network": {
+                    "type": "string"
+                },
+                "parent_address": {
+                    "type": "string"
+                }
+            }
+        },
+        "entities.Member": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "email": {
+                    "type": "string"
+                },
+                "group": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "level": {
+                    "type": "integer"
+                },
+                "role": {
+                    "type": "string"
+                },
+                "state": {
+                    "type": "string"
+                },
+                "uid": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                },
+                "withdraw_password_enabled": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "entities.Withdraw": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "number"
+                },
+                "beneficiary_id": {
+                    "type": "integer"
+                },
+                "block_number": {
+                    "type": "integer"
+                },
+                "blockchain_key": {
+                    "type": "string"
+                },
+                "completed_at": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "currency_id": {
+                    "type": "string"
+                },
+                "fee": {
+                    "type": "number"
+                },
+                "fee_currency_id": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "options": {
+                    "$ref": "#/definitions/datatypes.WithdrawOptions"
+                },
+                "rid": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "sum": {
+                    "type": "number"
+                },
+                "tid": {
+                    "type": "string"
+                },
+                "total": {
+                    "type": "number"
+                },
+                "txid": {
+                    "type": "string"
+                },
+                "type": {
+                    "$ref": "#/definitions/models.WithdrawType"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "entities.Order": {
+            "type": "object",
+            "properties": {
+                "ask": {
+                    "type": "string"
+                },
+                "avg_price": {
+                    "type": "number"
+                },
+                "bid": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "filled_amount": {
+                    "type": "number"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "maker_fee": {
+                    "type": "number"
+                },
+                "market": {
+                    "type": "string"
+                },
+                "max_price": {
+                    "type": "number"
+                },
+                "origin_amount": {
+                    "type": "number"
+                },
+                "price": {
+                    "type": "number"
+                },
+                "side": {
+                    "type": "string"
+                },
+                "state": {
+                    "type": "string"
+                },
+                "stop_price": {
+                    "type": "number"
+                },
+                "taker_fee": {
+                    "type": "number"
+                },
+                "trades_count": {
+                    "type": "integer"
+                },
+                "triggered_at": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "market_entities.Trade": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "number"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "fee": {
+                    "type": "number"
+                },
+                "fee_currency": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "market": {
+                    "type": "string"
+                },
+                "order_id": {
+                    "type": "integer"
+                },
+                "order_side": {
+                    "type": "string"
+                },
+                "price": {
+                    "type": "number"
+                },
+                "side": {
+                    "type": "string"
+                },
+                "total": {
+                    "type": "number"
+                }
+            }
+        },
+        "entities.BlockchainCurrency": {
+            "type": "object",
+            "properties": {
+                "blockchain_key": {
+                    "type": "string"
+                },
+                "client": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "currency_id": {
+                    "type": "string"
+                },
+                "deposit_enabled": {
+                    "type": "boolean"
+                },
+                "deposit_fee": {
+                    "type": "number"
+                },
+                "deposit_fee_ratio": {
+                    "type": "number"
+                },
+                "explorer_address": {
+                    "type": "string"
+                },
+                "explorer_transaction": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "min_collection_amount": {
+                    "type": "number"
+                },
+                "min_confirmations": {
+                    "type": "integer"
+                },
+                "min_deposit_amount": {
+                    "type": "number"
+                },
+                "min_withdraw_amount": {
+                    "type": "number"
+                },
+                "options": {
+                    "description": "the blockchain's options with the network's own merged over them",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/datatypes.BlockchainOptions"
+                        }
+                    ]
+                },
+                "parent_id": {
+                    "type": "string"
+                },
+                "protocol": {
+                    "type": "string"
+                },
+                "protocol_name": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "subunits": {
+                    "type": "integer"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "use_parent_fee": {
+                    "type": "boolean"
+                },
+                "withdraw_enabled": {
+                    "type": "boolean"
+                },
+                "withdraw_fee": {
+                    "type": "number"
+                },
+                "withdraw_fee_ratio": {
+                    "type": "number"
+                }
+            }
+        },
+        "entities.Currency": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "default_network_id": {
+                    "type": "integer"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "homepage": {
+                    "type": "string"
+                },
+                "icon_url": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "networks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/entities.BlockchainCurrency"
+                    }
+                },
+                "position": {
+                    "type": "integer"
+                },
+                "precision": {
+                    "type": "integer"
+                },
+                "price": {
+                    "type": "number"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "entities.CurrencyPriceHistoryEntity": {
+            "type": "object",
+            "properties": {
+                "price": {
+                    "type": "number"
+                },
+                "timestamp": {
+                    "type": "integer"
+                }
+            }
+        },
+        "entities.Market": {
+            "type": "object",
+            "properties": {
+                "amount_precision": {
+                    "type": "integer"
+                },
+                "base_unit": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "max_price": {
+                    "type": "number"
+                },
+                "min_amount": {
+                    "type": "number"
+                },
+                "min_price": {
+                    "type": "number"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "position": {
+                    "type": "integer"
+                },
+                "price_precision": {
+                    "type": "integer"
+                },
+                "quote_unit": {
+                    "type": "string"
+                },
+                "state": {
+                    "type": "string"
+                },
+                "symbol": {
+                    "type": "string"
+                },
+                "total_precision": {
+                    "type": "integer"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "entities.MarketCapHistoricalEntity": {
+            "type": "object",
+            "properties": {
+                "btc_value": {
+                    "type": "number"
+                },
+                "eth_value": {
+                    "type": "number"
+                },
+                "market_cap": {
+                    "type": "number"
+                },
+                "other_value": {
+                    "type": "number"
+                },
+                "stable_value": {
+                    "type": "number"
+                },
+                "timestamp": {
+                    "type": "string"
+                },
+                "volume": {
+                    "type": "number"
+                }
+            }
+        },
+        "entities.OrderDistribution": {
+            "type": "object",
+            "properties": {
+                "number_of_buy": {
+                    "type": "integer"
+                },
+                "number_of_sell": {
+                    "type": "integer"
+                }
+            }
+        },
+        "public_entities.Trade": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "number"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "market": {
+                    "type": "string"
+                },
+                "price": {
+                    "type": "number"
+                },
+                "side": {
+                    "type": "string"
+                },
+                "total": {
+                    "type": "number"
+                }
+            }
+        },
+        "entities.TradeDistribution": {
+            "type": "object",
+            "properties": {
+                "taker_buy": {
+                    "type": "integer"
+                },
+                "taker_buy_volume": {
+                    "type": "number"
+                },
+                "taker_sell": {
+                    "type": "integer"
+                },
+                "taker_sell_volume": {
+                    "type": "number"
+                }
+            }
+        },
+        "entities.TradingFee": {
+            "type": "object",
+            "properties": {
+                "group": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "maker": {
+                    "type": "number"
+                },
+                "market_id": {
+                    "type": "string"
+                },
+                "taker": {
+                    "type": "number"
+                }
+            }
+        },
+        "models.AccountType": {
+            "type": "string",
+            "enum": [
+                "spot",
+                "margin"
+            ],
+            "x-enum-varnames": [
+                "AccountTypeSpot",
+                "AccountTypeMargin"
+            ]
+        },
+        "models.WithdrawType": {
+            "type": "string",
+            "enum": [
+                "onchain",
+                "internal"
+            ],
+            "x-enum-varnames": [
+                "WithdrawTypeOnchain",
+                "WithdrawTypeInternal"
+            ]
+        },
+        "datatypes.BlockchainOptions": {
+            "type": "object",
+            "additionalProperties": true
+        },
+        "datatypes.DepositOptions": {
+            "type": "object",
+            "additionalProperties": true
+        },
+        "datatypes.WithdrawOptions": {
+            "type": "object",
+            "additionalProperties": true
+        },
+        "ticker.Ticker": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "number"
+                },
+                "avg_price": {
+                    "type": "number"
+                },
+                "base_unit": {
+                    "type": "string"
+                },
+                "high": {
+                    "type": "number"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "last": {
+                    "type": "number"
+                },
+                "low": {
+                    "type": "number"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "open": {
+                    "type": "number"
+                },
+                "price_change_percent": {
+                    "type": "string"
+                },
+                "quote_unit": {
+                    "type": "string"
+                },
+                "volume": {
+                    "type": "number"
+                }
+            }
+        },
+        "account.CreateWithdrawParams": {
+            "type": "object",
+            "required": [
+                "amount",
+                "currency"
+            ],
+            "properties": {
+                "address": {
+                    "description": "Required without beneficiary_id",
+                    "type": "string"
+                },
+                "amount": {
+                    "type": "number"
+                },
+                "beneficiary_id": {
+                    "type": "integer"
+                },
+                "blockchain_key": {
+                    "type": "string"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "email_code": {
+                    "description": "Required without beneficiary_id",
+                    "type": "string"
+                },
+                "options": {
+                    "$ref": "#/definitions/datatypes.WithdrawOptions"
+                },
+                "otp_code": {
+                    "type": "string"
+                },
+                "phone_code": {
+                    "type": "string"
+                },
+                "withdraw_password": {
+                    "description": "Required if withdraw password is enabled",
+                    "type": "string"
+                }
+            }
+        },
+        "account.GenerateWithdrawCodeParams": {
+            "type": "object",
+            "required": [
+                "address",
+                "amount",
+                "blockchain_key",
+                "currency",
+                "type"
+            ],
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "amount": {
+                    "type": "number"
+                },
+                "blockchain_key": {
+                    "type": "string"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "options": {
+                    "description": "Must match the withdraw request's options",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/datatypes.WithdrawOptions"
+                        }
+                    ]
+                },
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "email",
+                        "phone"
+                    ]
+                }
+            }
+        },
+        "market.CancelOrdersParams": {
+            "type": "object",
+            "required": [
+                "market"
+            ],
+            "properties": {
+                "market": {
+                    "type": "string"
+                },
+                "side": {
+                    "type": "string"
+                }
+            }
+        },
+        "market.CreateOrderParams": {
+            "type": "object",
+            "required": [
+                "market",
+                "side"
+            ],
+            "properties": {
+                "amount": {
+                    "type": "number"
+                },
+                "market": {
+                    "type": "string"
+                },
+                "max_price": {
+                    "type": "number"
+                },
+                "price": {
+                    "type": "number"
+                },
+                "side": {
+                    "type": "string",
+                    "enum": [
+                        "buy",
+                        "sell"
+                    ]
+                },
+                "stop_price": {
+                    "type": "number"
+                },
+                "total": {
+                    "type": "number"
+                }
+            }
+        },
+        "public.Depth": {
+            "type": "object",
+            "properties": {
+                "asks": {
+                    "type": "array",
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "number"
+                        }
+                    }
+                },
+                "bids": {
+                    "type": "array",
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "number"
+                        }
+                    }
+                },
+                "sequence": {
+                    "type": "integer"
+                }
+            }
+        },
+        "pkg.Error": {
+            "type": "object",
+            "properties": {
+                "detail": {
+                    "type": "boolean"
+                },
+                "errors": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "pkg.StatusResponse": {
+            "type": "object",
+            "properties": {
+                "status": {
+                    "type": "integer"
+                }
+            }
+        }
+    }
+}

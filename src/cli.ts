@@ -15,8 +15,10 @@ import {
   readPending,
   resolveBybitCreds,
   resolveKey,
+  resolveSafetradeCreds,
   saveBybitCreds,
   saveKey,
+  saveSafetradeCreds,
 } from "./config.js";
 import {
   ASSET_WINDOW_MS,
@@ -31,6 +33,13 @@ import {
   preflightReadOnly,
   type KeyInfoResult,
 } from "../integrations/bybit/bybit.js";
+import {
+  assertSide,
+  assertWithdrawType as assertSafetradeType,
+  fetchAllPages,
+  safetradeGet,
+  timeRange,
+} from "../integrations/safetrade/safetrade.js";
 import {
   apiVersion,
   assertMethod,
@@ -165,6 +174,13 @@ Bybit (только чтение, ключ строго read-only; подроб�
   nalog bybit trades --category spot --from 2026-11-01 --to 2026-11-30
   nalog bybit deposits --coin USDT --from 2026-11-01 --to 2026-11-30
   nalog bybit withdrawals --withdraw-type 2 --from 2026-11-01 --to 2026-11-30
+
+SafeTrade (только чтение; подробности: integrations/safetrade/README.md):
+  echo '{"apiKey":"***","apiSecret":"…"}' | nalog safetrade key set   # keys.json, секция safetrade (600)
+  nalog safetrade doctor                    # проверка ключа (members/me)
+  nalog safetrade trades --market btcusdt --from 2026-11-01 --to 2026-11-30
+  nalog safetrade deposits --coin usdt --from 2026-11-01 --to 2026-11-30
+  nalog safetrade withdrawals --type onchain --from 2026-11-01 --to 2026-11-30
 
 Прочее:
   nalog call GET /journal --query limit=5
@@ -381,6 +397,9 @@ async function run(): Promise<number> {
     case "bybit":
       return runBybit(args);
 
+    case "safetrade":
+      return runSafetrade(args);
+
     default:
       throw new UsageError(`неизвестная команда «${cmd}». Запусти: nalog help`);
   }
@@ -514,6 +533,100 @@ async function runBybit(args: Args): Promise<number> {
   }
 
   throw new UsageError("команды: nalog bybit key set | doctor | trades | deposits | withdrawals");
+}
+
+async function runSafetrade(args: Args): Promise<number> {
+  const sub = args.positional[1] ?? "help";
+  const flags = args.flags;
+
+  if (sub === "key") {
+    if (args.positional[2] !== "set") {
+      throw new UsageError(`используй: echo '{"apiKey":"***","apiSecret":"…"}' | nalog safetrade key set`);
+    }
+    const raw = (await readStdin()).trim();
+    if (!raw) throw new UsageError("передай JSON с apiKey и apiSecret в stdin");
+    const parsed = parseJson(raw) as { apiKey?: unknown; apiSecret?: unknown };
+    if (
+      typeof parsed.apiKey !== "string" || !parsed.apiKey.trim() ||
+      typeof parsed.apiSecret !== "string" || !parsed.apiSecret.trim()
+    ) {
+      throw new UsageError(`нужен JSON {"apiKey":"***","apiSecret":"…"} с непустыми строками`);
+    }
+    const path = saveSafetradeCreds({ apiKey: parsed.apiKey, apiSecret: parsed.apiSecret });
+    out({ ok: true, path, mode: "600" });
+    return EXIT.ok;
+  }
+
+  const info = resolveSafetradeCreds();
+  if (!info.creds) {
+    throw new ApiError(
+      401,
+      `ключ SafeTrade не найден. Попроси человека создать ключ (safe.trade → настройки API, ` +
+        `нужен 2FA, минимальные права + IP-whitelist) и передай: echo '{"apiKey":"***","apiSecret":"…"}' | nalog safetrade key set ` +
+        `(файл ${keysFilePath()}, секция safetrade, права 600). Либо SAFETRADE_API_KEY + SAFETRADE_API_SECRET.`,
+      EXIT.auth,
+    );
+  }
+  const creds = info.creds;
+  const opts = { baseUrl: str(flags, "base-url") };
+
+  if (sub === "doctor") {
+    const me = await safetradeGet<Record<string, unknown>>("/trade/account/members/me", {}, creds, opts);
+    const warnings: string[] = [];
+    if (info.source === "file" && info.mode && info.mode !== "600") {
+      warnings.push(`права на ${info.path}: ${info.mode}, нужно 600`);
+    }
+    out({
+      ok: warnings.length === 0,
+      key: { source: info.source, path: info.path, mode: info.mode },
+      me,
+      readOnlyNote:
+        "У SafeTrade нет эндпоинта прав ключа; read-only гарантируется белым списком GET в коде. " +
+        "Проси у человека ключ с минимальными правами и IP-whitelist.",
+      warnings,
+    });
+    return warnings.length === 0 ? EXIT.ok : EXIT.data;
+  }
+
+  if (sub === "trades" || sub === "deposits" || sub === "withdrawals") {
+    const range = timeRange(str(flags, "from"), str(flags, "to"));
+    const maxPagesRaw = str(flags, "max-pages");
+    let maxPages: number | undefined;
+    if (maxPagesRaw !== undefined) {
+      maxPages = Number(maxPagesRaw);
+      if (!Number.isInteger(maxPages) || maxPages < 1) throw new UsageError("--max-pages — целое >= 1");
+    }
+    const limitRaw = str(flags, "limit");
+    const limit = limitRaw ? clampInt(limitRaw, 1, 100) : 100;
+    const params: Record<string, string | number | undefined> = { ...range };
+    let path: string;
+    if (sub === "trades") {
+      path = "/trade/market/trades";
+      const market = str(flags, "market");
+      if (market) params.market = market.toLowerCase();
+      const side = str(flags, "side");
+      if (side) params.side = assertSide(side);
+    } else if (sub === "deposits") {
+      path = "/trade/account/deposits";
+      const coin = str(flags, "coin");
+      if (coin) params.currency = coin.toLowerCase();
+      const status = str(flags, "status");
+      if (status) params.status = status;
+    } else {
+      path = "/trade/account/withdraws";
+      const coin = str(flags, "coin");
+      if (coin) params.currency = coin.toLowerCase();
+      const type = str(flags, "type");
+      if (type) params.type = assertSafetradeType(type);
+      const status = str(flags, "status");
+      if (status) params.status = status;
+    }
+    const res = await fetchAllPages(path, params, creds, { ...opts, limit, maxPages });
+    out({ source: "safetrade", kind: sub, count: res.rows.length, pages: res.pages, truncated: res.truncated, rows: res.rows });
+    return EXIT.ok;
+  }
+
+  throw new UsageError("команды: nalog safetrade key set | doctor | trades | deposits | withdrawals");
 }
 
 function validateCallBody(body: unknown): unknown {

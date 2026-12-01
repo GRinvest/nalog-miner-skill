@@ -207,6 +207,40 @@ export function saveBybitCreds(creds: ServiceCreds): string {
   return keysFilePath();
 }
 
+export interface SafetradeKeyInfo {
+  creds: ServiceCreds | null;
+  source: "env" | "file" | "none";
+  path: string | null;
+  mode: string | null;
+}
+
+/** Ключи SafeTrade (секция safetrade): env → keys.json. */
+export function resolveSafetradeCreds(): SafetradeKeyInfo {
+  const envKey = process.env.SAFETRADE_API_KEY?.trim();
+  const envSecret = process.env.SAFETRADE_API_SECRET?.trim();
+  if (envKey && envSecret) {
+    return { creds: { apiKey: envKey, apiSecret: envSecret }, source: "env", path: null, mode: null };
+  }
+  const s = readKeysFile().safetrade;
+  if (s?.apiKey && s?.apiSecret) {
+    return {
+      creds: { apiKey: s.apiKey, apiSecret: s.apiSecret },
+      source: "file",
+      path: keysFilePath(),
+      mode: modeOf(keysFilePath()),
+    };
+  }
+  return { creds: null, source: "none", path: keysFilePath(), mode: null };
+}
+
+/** Записывает ключи SafeTrade в keys.json (0600), секция safetrade. */
+export function saveSafetradeCreds(creds: ServiceCreds): string {
+  const keys = readKeysFile();
+  keys.safetrade = { apiKey: creds.apiKey.trim(), apiSecret: creds.apiSecret.trim() };
+  writeKeysFile(keys);
+  return keysFilePath();
+}
+
 /** Какие сервисы настроены (без значений ключей) — для `nalog keys`. */
 export function listConfiguredServices(): Array<{ service: string; source: string; fields: string[] }> {
   const out: Array<{ service: string; source: string; fields: string[] }> = [];
@@ -214,8 +248,10 @@ export function listConfiguredServices(): Array<{ service: string; source: strin
   if (nalog.key) out.push({ service: "nalog", source: nalog.source, fields: ["apiKey"] });
   const bybit = resolveBybitCreds();
   if (bybit.creds) out.push({ service: "bybit", source: bybit.source, fields: ["apiKey", "apiSecret"] });
+  const safetrade = resolveSafetradeCreds();
+  if (safetrade.creds) out.push({ service: "safetrade", source: safetrade.source, fields: ["apiKey", "apiSecret"] });
   for (const [name, val] of Object.entries(readKeysFile())) {
-    if (name === "nalog" || name === "bybit") continue;
+    if (name === "nalog" || name === "bybit" || name === "safetrade") continue;
     if (val && typeof val === "object" && Object.keys(val).length > 0) {
       out.push({ service: name, source: "file", fields: Object.keys(val) });
     }

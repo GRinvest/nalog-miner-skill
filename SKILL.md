@@ -192,6 +192,7 @@ nalog keys | version | help
 | Сервис | Что умеет | README |
 |---|---|---|
 | Bybit | только чтение: история сделок, вводов, выводов; ключ строго read-only | [`integrations/bybit/README.md`](integrations/bybit/README.md) |
+| SafeTrade | только чтение: история сделок, вводов, выводов; ключ с минимальными правами | [`integrations/safetrade/README.md`](integrations/safetrade/README.md) |
 
 Когда человек говорит «возьми историю с Bybit» (или другого сервиса) — открой
 README интеграции и работай по нему. Команды интеграций встроены в тот же CLI

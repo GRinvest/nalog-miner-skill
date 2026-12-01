@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.4.0 — интеграция SafeTrade (только чтение)
+
+Добавлено:
+
+- `integrations/safetrade/` — вторая биржевая интеграция по тем же правилам:
+  README.md, код, тесты, снимок контракта `swagger.json` (30 путей).
+- Транспорт SafeTrade (Peatio-стиль): `X-Auth-Apikey` / `X-Auth-Nonce` /
+  `X-Auth-Signature` = hex(HMAC-SHA256(secret, nonce + kid)). Nonce одноразовый
+  (replay protection) — каждая попытка, включая ретраи, получает свежий строго
+  возрастающий nonce; окно ±5 секунд от времени сервера.
+- Белый список из 4 GET-путей: `members/me`, `market/trades`, `account/deposits`,
+  `account/withdraws`. POST-эндпоинтов (orders, withdraws, cancel) в коде нет.
+- У SafeTrade нет эндпоинта прав ключа (аналога Bybit query-api) — read-only
+  гарантируется структурой (только GET из списка); `doctor` проверяет ключ через
+  `members/me`. Ключ просим с минимальными правами и IP-whitelist (нужен 2FA).
+- `nalog safetrade key set | doctor | trades | deposits | withdrawals`.
+- Page/limit пагинация (короткий батч = конец), `--max-pages` 50, `truncated`.
+- `--from`/`--to` → `time_from`/`time_to` в Unix-секундах (конец дня включительно).
+- Ключи — секция `safetrade` в едином `keys.json`; env `SAFETRADE_API_KEY` +
+  `SAFETRADE_API_SECRET`.
+- 18 новых юнит-тестов. Контракт API бухгалтерии не менялся: 1.1.0.
+
 ## 1.3.0 — структура: интеграции отдельно, ключи в одном файле
 
 Причина: корневой навык описывает только бухгалтерию; сервисов будут сотни —
