@@ -1,0 +1,46 @@
+{
+  "name": "nalog-miner-skill",
+  "version": "1.1.0",
+  "description": "Агентский навык и CLI для «Крипто Бухгалтерия» (nalogminer.ru): добыча, переводы, обмены, продажи, показания счётчиков.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "nalog": "dist/cli.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "dist",
+    "api",
+    "SKILL.md",
+    "install",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepare": "npm run build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "gen:types": "openapi-typescript api/openapi.json -o src/api-types.ts",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "check:contract": "node scripts/check-contract.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "openapi-typescript": "^7.4.4",
+    "typescript": "^5.7.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@github.com/GRinvest/nalog-miner-skill.git"
+  },
+  "keywords": [
+    "agent",
+    "skill",
+    "mining",
+    "accounting",
+    "nalogminer"
+  ]
+}

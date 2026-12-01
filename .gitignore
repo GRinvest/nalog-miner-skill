@@ -1,5 +1,18 @@
+# Сборка и зависимости
 node_modules/
+dist/
+*.tsbuildinfo
+
+# Секреты: ключи живут ВНЕ репозитория (~/.config/nalog/), здесь их быть не должно
+*.key
+keys/
 .env
 .env.*
-*.key
+config.local.json
+.nalog/
+pending.json
+history.jsonl
+
+# Локальный мусор
+*.log
 .DS_Store
