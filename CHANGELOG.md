@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.2.0 — первая биржевая интеграция: Bybit (только чтение)
+
+Добавлено:
+
+- `src/integrations/bybit.ts` — транспорт Bybit V5: HMAC-подпись GET, белый список
+  из 4 GET-путей (`user/query-api`, `execution/list`, `asset/deposit/query-record`,
+  `asset/withdraw/query-record`). Торговых/выводных эндпоинтов в коде нет —
+  интеграция структурно не умеет торговать.
+- `nalog bybit key set | doctor | trades | deposits | withdrawals`.
+- **Ключ строго read-only**: `doctor` и каждая команда данных проверяют ключ через
+  `query-api` (`readOnly=1` и пустые `permissions`); иначе отказ, код 3.
+- Ключ вне репозитория: `~/.config/nalog/bybit.json` (600) либо
+  `BYBIT_API_KEY` + `BYBIT_API_SECRET`. `.gitignore` закрывает `bybit.json`.
+- Cursor-пагинация (`--max-pages`, предохранитель 50 страниц, `truncated` в ответе).
+- Автонарезка диапазона под лимиты API: сделки ≤7 дней, вводы/выводы <30 дней.
+- `--category` (spot/linear/inverse/option), `--coin`, `--symbol`, `--base-coin`,
+  `--withdraw-type` (0/1/2, по умолчанию 2 = все), `--from`/`--to`.
+- `rows` — сырые записи Bybit без пересчёта; бизнес-логику считает сервер бухгалтерии.
+- SKILL.md раздел 8: read-only-предупреждение, создание ключа, команды, перенос
+  фактов в журнал (сделки→swap, вводы/выводы→transfer, статусы завершения).
+- 21 новый юнит-тест (подпись, белый список, retCode→код, read-only-гейт,
+  пагинация, окна дат, хранение ключа, CLI). Всего 53 теста.
+
+Контракт API бухгалтерии не менялся: `1.1.0` (см. `api/CHANGELOG.md`).
+
 ## 1.1.0 — навык стал дистрибутивом
 
 Пакет `nalog-miner-skill` с CLI `nalog` вместо прототипов `scripts/*.mjs`.

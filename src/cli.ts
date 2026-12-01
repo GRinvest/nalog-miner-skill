@@ -10,11 +10,27 @@ import { readFileSync } from "node:fs";
 import {
   KEY_PREFIX,
   baseUrl,
+  bybitCredsPath,
   keyFilePath,
   readPending,
+  resolveBybitCreds,
   resolveKey,
+  saveBybitCreds,
   saveKey,
 } from "./config.js";
+import {
+  ASSET_WINDOW_MS,
+  TRADE_WINDOW_MS,
+  assertCategory,
+  assertReadOnly,
+  assertWithdrawType,
+  bybitGet,
+  chunkWindows,
+  fetchAllRows,
+  parseDate,
+  preflightReadOnly,
+  type KeyInfoResult,
+} from "./integrations/bybit.js";
 import {
   apiVersion,
   assertMethod,
@@ -141,6 +157,13 @@ const HELP = `nalog — учёт майнинга «Крипто Бухгалт�
 Сбой и повтор:
   nalog pending                         # незавершённый запрос, если есть
   nalog retry                           # повтор с ТЕМ ЖЕ ключом: дубль не создастся
+
+Bybit (только чтение, ключ строго read-only):
+  echo '{"apiKey":"…","apiSecret":"…"}' | nalog bybit key set   # ~/.config/nalog/bybit.json (600)
+  nalog bybit doctor                      # проверка: ключ read-only, без прав записи
+  nalog bybit trades --category spot --from 2026-11-01 --to 2026-11-30
+  nalog bybit deposits --coin USDT --from 2026-11-01 --to 2026-11-30
+  nalog bybit withdrawals --withdraw-type 2 --from 2026-11-01 --to 2026-11-30
 
 Прочее:
   nalog call GET /journal --query limit=5
@@ -349,9 +372,142 @@ async function run(): Promise<number> {
       return EXIT.ok;
     }
 
+    case "bybit":
+      return runBybit(args);
+
     default:
       throw new UsageError(`неизвестная команда «${cmd}». Запусти: nalog help`);
   }
+}
+
+function clampInt(v: string, min: number, max: number): number {
+  const n = Number(v);
+  if (!Number.isInteger(n)) throw new UsageError(`--limit должен быть целым, получено: ${v}`);
+  return Math.min(max, Math.max(min, n));
+}
+
+async function runBybit(args: Args): Promise<number> {
+  const sub = args.positional[1] ?? "help";
+  const flags = args.flags;
+
+  if (sub === "key") {
+    if (args.positional[2] !== "set") {
+      throw new UsageError(`используй: echo '{"apiKey":"…","apiSecret":"…"}' | nalog bybit key set`);
+    }
+    const raw = (await readStdin()).trim();
+    if (!raw) throw new UsageError("передай JSON с apiKey и apiSecret в stdin");
+    const parsed = parseJson(raw) as { apiKey?: unknown; apiSecret?: unknown };
+    if (
+      typeof parsed.apiKey !== "string" || !parsed.apiKey.trim() ||
+      typeof parsed.apiSecret !== "string" || !parsed.apiSecret.trim()
+    ) {
+      throw new UsageError(`нужен JSON {"apiKey":"…","apiSecret":"…"} с непустыми строками`);
+    }
+    const path = saveBybitCreds({ apiKey: parsed.apiKey, apiSecret: parsed.apiSecret });
+    out({ ok: true, path, mode: "600" });
+    return EXIT.ok;
+  }
+
+  const info = resolveBybitCreds();
+  if (!info.creds) {
+    throw new ApiError(
+      401,
+      `ключ Bybit не найден. Попроси человека создать READ-ONLY ключ (Bybit → API Management, ` +
+        `без прав торговли/вывода/переводов) и передай: echo '{"apiKey":"…","apiSecret":"…"}' | nalog bybit key set ` +
+        `(файл ${bybitCredsPath()}, права 600). Либо BYBIT_API_KEY + BYBIT_API_SECRET.`,
+      EXIT.auth,
+    );
+  }
+  const creds = info.creds;
+  const opts = { baseUrl: str(flags, "base-url") };
+
+  if (sub === "doctor") {
+    const keyInfo = await bybitGet<KeyInfoResult>("/v5/user/query-api", {}, creds, opts);
+    let readOnlyOk = true;
+    let reason: string | null = null;
+    try {
+      assertReadOnly(keyInfo);
+    } catch (e) {
+      readOnlyOk = false;
+      reason = e instanceof Error ? e.message : String(e);
+    }
+    const warnings: string[] = [];
+    if (info.source === "file" && info.mode && info.mode !== "600") {
+      warnings.push(`права на ${info.path}: ${info.mode}, нужно 600`);
+    }
+    out({
+      ok: readOnlyOk && warnings.length === 0,
+      readOnly: readOnlyOk,
+      reason,
+      key: { source: info.source, path: info.path, mode: info.mode },
+      note: keyInfo.note ?? null,
+      userID: keyInfo.userID ?? null,
+      ipsBound: Array.isArray(keyInfo.ips) ? keyInfo.ips.length : 0,
+      warnings,
+    });
+    if (!readOnlyOk) return EXIT.auth;
+    return warnings.length === 0 ? EXIT.ok : EXIT.data;
+  }
+
+  if (sub === "trades" || sub === "deposits" || sub === "withdrawals") {
+    const from = str(flags, "from");
+    const to = str(flags, "to");
+    if ((from && !to) || (!from && to)) {
+      throw new UsageError("--from и --to задаются вместе (ГГГГ-ММ-ДД) либо оба опускаются");
+    }
+    const maxPagesRaw = str(flags, "max-pages");
+    let maxPages: number | undefined;
+    if (maxPagesRaw !== undefined) {
+      maxPages = Number(maxPagesRaw);
+      if (!Number.isInteger(maxPages) || maxPages < 1) throw new UsageError("--max-pages — целое >= 1");
+    }
+    // ключ обязан быть read-only — проверяем до любого запроса данных
+    await preflightReadOnly(creds, opts);
+
+    let windows: Array<{ startTime?: number; endTime?: number }> = [{}];
+    if (from && to) {
+      const span = sub === "trades" ? TRADE_WINDOW_MS : ASSET_WINDOW_MS;
+      windows = chunkWindows(parseDate(from), parseDate(to), span);
+    }
+
+    const path =
+      sub === "trades" ? "/v5/execution/list"
+      : sub === "deposits" ? "/v5/asset/deposit/query-record"
+      : "/v5/asset/withdraw/query-record";
+
+    const rows: unknown[] = [];
+    let pages = 0;
+    let truncated = false;
+    for (const w of windows) {
+      const params: Record<string, string | number | undefined> = { ...w };
+      if (sub === "trades") {
+        params.category = assertCategory(str(flags, "category") ?? "spot");
+        const symbol = str(flags, "symbol");
+        if (symbol) params.symbol = symbol.toUpperCase();
+        const baseCoin = str(flags, "base-coin");
+        if (baseCoin) params.baseCoin = baseCoin.toUpperCase();
+        const limit = str(flags, "limit");
+        params.limit = limit ? clampInt(limit, 1, 100) : 100;
+      } else {
+        const coin = str(flags, "coin");
+        if (coin) params.coin = coin.toUpperCase();
+        const limit = str(flags, "limit");
+        params.limit = limit ? clampInt(limit, 1, 50) : 50;
+        if (sub === "withdrawals") {
+          const wt = str(flags, "withdraw-type");
+          params.withdrawType = wt ? assertWithdrawType(wt) : 2;
+        }
+      }
+      const res = await fetchAllRows(path, params, creds, { ...opts, maxPages });
+      rows.push(...res.rows);
+      pages += res.pages;
+      truncated = truncated || res.truncated;
+    }
+    out({ source: "bybit", kind: sub, count: rows.length, pages, truncated, windows: windows.length, rows });
+    return EXIT.ok;
+  }
+
+  throw new UsageError("команды: nalog bybit key set | doctor | trades | deposits | withdrawals");
 }
 
 function validateCallBody(body: unknown): unknown {

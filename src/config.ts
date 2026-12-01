@@ -112,3 +112,57 @@ export function appendHistory(entry: Record<string, unknown>): void {
     // журнал не критичен: отсутствие прав на запись не должно ломать запрос
   }
 }
+
+// --- Bybit и будущие биржи: ключи сервисов живут рядом, вне репозитория ---
+
+export interface ServiceCreds {
+  apiKey: string;
+  apiSecret: string;
+}
+
+export function bybitCredsPath(): string {
+  return join(configDir(), "bybit.json");
+}
+
+export interface BybitKeyInfo {
+  creds: ServiceCreds | null;
+  source: "env" | "file" | "none";
+  path: string | null;
+  mode: string | null;
+}
+
+export function resolveBybitCreds(): BybitKeyInfo {
+  const path = bybitCredsPath();
+  const envKey = process.env.BYBIT_API_KEY?.trim();
+  const envSecret = process.env.BYBIT_API_SECRET?.trim();
+  if (envKey && envSecret) {
+    return { creds: { apiKey: envKey, apiSecret: envSecret }, source: "env", path: null, mode: null };
+  }
+  if (existsSync(path)) {
+    try {
+      const parsed = JSON.parse(readFileSync(path, "utf8")) as Partial<ServiceCreds>;
+      const mode = (statSync(path).mode & 0o777).toString(8).padStart(3, "0");
+      if (parsed.apiKey && parsed.apiSecret) {
+        return {
+          creds: { apiKey: parsed.apiKey, apiSecret: parsed.apiSecret },
+          source: "file",
+          path,
+          mode,
+        };
+      }
+    } catch {
+      // повреждённый файл трактуем как отсутствие ключа
+    }
+  }
+  return { creds: null, source: "none", path, mode: null };
+}
+
+/** Записывает пару ключей Bybit с правами 0600. Секрет не возвращается и не печатается. */
+export function saveBybitCreds(creds: ServiceCreds): string {
+  ensureConfigDir();
+  const path = bybitCredsPath();
+  const payload = { apiKey: creds.apiKey.trim(), apiSecret: creds.apiSecret.trim() };
+  writeFileSync(path, `${JSON.stringify(payload, null, 2)}\n`, { mode: 0o600 });
+  chmodSync(path, 0o600);
+  return path;
+}
