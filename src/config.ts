@@ -241,6 +241,32 @@ export function saveSafetradeCreds(creds: ServiceCreds): string {
   return keysFilePath();
 }
 
+export interface AnkrKeyInfo {
+  key: string | null;
+  source: "env" | "file" | "none";
+  path: string | null;
+  mode: string | null;
+}
+
+/** Ankr API-ключ (секция ankr): env → keys.json. Только apiKey, секрета нет. */
+export function resolveAnkrKey(): AnkrKeyInfo {
+  const env = process.env.ANKR_API_KEY?.trim();
+  if (env) return { key: env, source: "env", path: null, mode: null };
+  const a = readKeysFile().ankr;
+  if (a?.apiKey) {
+    return { key: a.apiKey, source: "file", path: keysFilePath(), mode: modeOf(keysFilePath()) };
+  }
+  return { key: null, source: "none", path: keysFilePath(), mode: null };
+}
+
+/** Записывает Ankr API-ключ в keys.json (0600), секция ankr. */
+export function saveAnkrKey(apiKey: string): string {
+  const keys = readKeysFile();
+  keys.ankr = { apiKey: apiKey.trim() };
+  writeKeysFile(keys);
+  return keysFilePath();
+}
+
 /** Какие сервисы настроены (без значений ключей) — для `nalog keys`. */
 export function listConfiguredServices(): Array<{ service: string; source: string; fields: string[] }> {
   const out: Array<{ service: string; source: string; fields: string[] }> = [];
@@ -250,8 +276,10 @@ export function listConfiguredServices(): Array<{ service: string; source: strin
   if (bybit.creds) out.push({ service: "bybit", source: bybit.source, fields: ["apiKey", "apiSecret"] });
   const safetrade = resolveSafetradeCreds();
   if (safetrade.creds) out.push({ service: "safetrade", source: safetrade.source, fields: ["apiKey", "apiSecret"] });
+  const ankr = resolveAnkrKey();
+  if (ankr.key) out.push({ service: "ankr", source: ankr.source, fields: ["apiKey"] });
   for (const [name, val] of Object.entries(readKeysFile())) {
-    if (name === "nalog" || name === "bybit" || name === "safetrade") continue;
+    if (name === "nalog" || name === "bybit" || name === "safetrade" || name === "ankr") continue;
     if (val && typeof val === "object" && Object.keys(val).length > 0) {
       out.push({ service: name, source: "file", fields: Object.keys(val) });
     }

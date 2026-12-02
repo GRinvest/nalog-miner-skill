@@ -51,6 +51,8 @@ nalog retry            # безопасный повтор после сетев
   [`integrations/bybit/README.md`](integrations/bybit/README.md).
 - **SafeTrade** (готово, только чтение: сделки, вводы, выводы; белый список GET,
   ключ с минимальными правами) — [`integrations/safetrade/README.md`](integrations/safetrade/README.md).
+- **Ankr RPC** (готово, блокчейн, только чтение: баланс адреса и переводы токена;
+  BSC / USDT BEP20; нужен API-ключ Ankr) — [`integrations/ankr/README.md`](integrations/ankr/README.md).
 - Каталог и правила добавления — [`integrations/README.md`](integrations/README.md).
 
 Ключи всех сервисов — в одном файле `~/.config/nalog/keys.json` (600), секция на
@@ -64,6 +66,7 @@ src/                      ядро бухгалтерии: config, contract, cli
 integrations/             интеграции: папка на сервис (README + код + тесты)
 integrations/bybit/       Bybit: только чтение, белый список GET-путей
 integrations/safetrade/   SafeTrade: только чтение, HMAC nonce+kid
+integrations/ankr/        Ankr RPC: блокчейн только чтение, BSC/USDT BEP20, TORPC
 dist/                     сборка (создаётся при установке)
 api/openapi.json          снимок контракта с прода — не правится руками
 api/CHANGELOG.md          что менялось в контракте API
@@ -81,7 +84,7 @@ install/                  подключение в конкретный хар�
 npm run check:contract          # снимок против прода; код 1 = сервер ушёл вперёд
 npm run check:contract -- --write   # обновить снимок, затем api_version в SKILL.md
 npm run gen:types               # типы из снимка
-npm test                        # сборка + 73 теста
+npm test                        # сборка + 95 тестов
 ```
 
 `nalog doctor` сверяет `api_version` навыка с версией сервера и говорит, когда

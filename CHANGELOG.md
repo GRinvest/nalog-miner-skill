@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.5.0 — интеграция Ankr RPC: блокчейн-слой (только чтение)
+
+Добавлено:
+
+- `integrations/ankr/` — третья интеграция: баланс адреса (нативный и токен),
+  входящие/исходящие переводы токена по событию Transfer (`eth_getLogs`),
+  chainId/последний блок. Фокус: BSC, USDT BEP20 — что пришло на кошелёк
+  после вывода с биржи.
+- **Ankr требует API-ключ** (публичный доступ закрыт, `-32000 Unauthorized`);
+  бесплатный ключ: https://www.ankr.com/rpc/. Эндпоинт `rpc.ankr.com/<chain>/<key>`.
+- Read-only структурно: белый список 5 JSON-RPC методов (`eth_chainId`,
+  `eth_blockNumber`, `eth_getBalance`, `eth_call`, `eth_getLogs`); методов
+  отправки транзакций нет; приватный ключ кошелька не хранится — Ankr key ≠
+  ключ кошелька, двигать средства код не может.
+- TORPC-негоциация (`Accept-Token-Tier` / `Token-Tier`); дефолт tier 0 — сырые
+  логи гарантируют `transactionHash`/`blockNumber` для txid; Transfer
+  декодируется своими силами (topics/data), нормализация понимает и
+  декодированную форму `args`. Tier 2 — экспериментально через `--tier`.
+- Суммы: base units → `valueDecimal` с учётом decimals токена (USDT BSC = 18).
+- `nalog ankr key set | doctor | balance | transfers`; секция `ankr` в едином
+  `keys.json` либо `ANKR_API_KEY`.
+- Диапазоны блоков: дефолт последние 10000, нарезка по 5000, `--max-chunks` 20,
+  `truncated`.
+- 22 новых юнит-теста (моки). Контракт API бухгалтерии не менялся: 1.1.0.
+
 ## 1.4.1 — убран рабочий swagger-снимок SafeTrade
 
 `integrations/safetrade/swagger.json` удалён: его не читает ни код, ни тесты,

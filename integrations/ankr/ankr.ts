@@ -1,0 +1,306 @@
+/**
+ * Ankr RPC — блокчейн-интеграция. ТОЛЬКО ЧТЕНИЕ.
+ *
+ * Что умеет: баланс адреса (нативный и токен), входящие/исходящие переводы
+ * токена (eth_getLogs по событию Transfer), номер блока, chainId.
+ * Фокус: BSC (BNB Smart Chain), USDT BEP20 — отслеживать, что пришло на
+ * кошелёк после вывода с биржи, и сколько на балансе.
+ *
+ * Чего НЕ умеет: отправлять транзакции. Белый список МЕТОДОВ (JSON-RPC —
+ * всегда POST, поэтому фильтр по методу, а не по HTTP-глаголу): только
+ * eth_chainId, eth_blockNumber, eth_getBalance, eth_call, eth_getLogs.
+ * eth_sendRawTransaction / eth_sendTransaction / personal_* отсутствуют.
+ * Приватный ключ кошелька интеграция НЕ хранит и не подписывает ничего —
+ * Ankr API-key ≠ ключ кошелька, двигать средства этот код не может.
+ *
+ * TORPC (https://www.ankr.com/docs/agentic-rpc/torpc/): слой сжатия ответов.
+ * Заголовок запроса Accept-Token-Tier: 0|1|2, ответа Token-Tier: <применённый>.
+ * Tier не гарантирован (бюджет сжатия) — читаем фактический заголовок ответа.
+ * По умолчанию tier 0 (сырой стандартный JSON-RPC): у getLogs гарантированно
+ * есть transactionHash/blockNumber, нужные для txid в бухгалтерии; Transfer
+ * декодируем сами (topics/data). Tier 2 «схлопывает» логи и может терять поля —
+ * включать только после живой проверки формы (--tier).
+ *
+ * Ключ ОБЯЗАТЕЛЕН: публичный доступ Ankr закрыт (-32000 Unauthorized).
+ * Бесплатный ключ: https://www.ankr.com/rpc/. Эндпоинт: rpc.ankr.com/<chain>/<key>.
+ *
+ * Бизнес-логики нет: курсы, FIFO, налоги считает сервер бухгалтерии.
+ * Здесь только транспорт, декодирование ABI-формата и нарезка блоков.
+ */
+import { ApiError, EXIT, UsageError } from "../../src/errors.js";
+
+export const ANKR_BASE = "https://rpc.ankr.com";
+export const DEFAULT_CHAIN = "bsc";
+/** Канонический USDT (BEP20) в BSC. balance-команда читает symbol()/decimals() у контракта — самопроверка. */
+export const USDT_BSC = "0x55d398326f99059fF775485246999027B3197955";
+export const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+
+/** Белый список read-only методов. Всё остальное — отказ до сети. */
+export const READ_METHODS = [
+  "eth_chainId",
+  "eth_blockNumber",
+  "eth_getBalance",
+  "eth_call",
+  "eth_getLogs",
+] as const;
+const READ_SET = new Set<string>(READ_METHODS);
+
+const SEL_BALANCE_OF = "0x70a08231";
+const SEL_DECIMALS = "0x313ce567";
+const SEL_SYMBOL = "0x95d89b41";
+
+export interface AnkrOptions {
+  fetchImpl?: typeof fetch;
+  sleep?: (ms: number) => Promise<void>;
+  maxAttempts?: number;
+  timeoutMs?: number;
+  baseUrl?: string;
+  chain?: string;
+  tier?: number;
+}
+
+export function ankrBaseUrl(override?: string): string {
+  return (override || process.env.ANKR_RPC_URL || ANKR_BASE).replace(/\/+$/, "");
+}
+
+export function assertAddress(a: string): string {
+  if (!/^0x[0-9a-fA-F]{40}$/.test(a)) {
+    throw new UsageError(`адрес должен быть 0x + 40 hex, получено: ${a}`);
+  }
+  return a;
+}
+
+export function assertChain(c: string): string {
+  if (!/^[a-z0-9-]{2,32}$/.test(c)) {
+    throw new UsageError(`chain slug должен быть вида bsc/eth/polygon, получено: ${c}`);
+  }
+  return c;
+}
+
+function padAddress(a: string): string {
+  return "0x" + "0".repeat(24) + a.slice(2).toLowerCase();
+}
+
+export function hexToBigInt(h: string): bigint {
+  if (typeof h !== "string" || !/^0x[0-9a-fA-F]*$/.test(h)) {
+    throw new UsageError(`ожидался hex, получено: ${String(h).slice(0, 40)}`);
+  }
+  return h === "0x" ? 0n : BigInt(h);
+}
+
+/** Сырое значение (base units) → десятичная строка с учётом decimals. Без округления. */
+export function toDecimalString(raw: bigint, decimals: number): string {
+  const neg = raw < 0n;
+  const s = (neg ? -raw : raw).toString().padStart(decimals + 1, "0");
+  const int = s.slice(0, s.length - decimals) || "0";
+  const frac = decimals > 0 ? s.slice(s.length - decimals).replace(/0+$/, "") : "";
+  return (neg ? "-" : "") + int + (frac ? "." + frac : "");
+}
+
+interface RpcEnvelope {
+  jsonrpc?: string;
+  id?: number;
+  result?: unknown;
+  error?: { code?: number; message?: string };
+}
+
+/** Один JSON-RPC вызов read-only метода с TORPC-негоциацией и ретраями. */
+export async function ankrCall<T = unknown>(
+  method: string,
+  params: unknown[],
+  apiKey: string,
+  opts: AnkrOptions = {},
+): Promise<{ result: T; tokenTier: string | null }> {
+  if (!READ_SET.has(method)) {
+    throw new UsageError(
+      `Ankr-интеграция только для чтения: метод «${method}» не разрешён. ` +
+        `Разрешены: ${READ_METHODS.join(", ")}. Отправлять транзакции этот код не умеет.`,
+    );
+  }
+  if (!apiKey || !apiKey.trim()) {
+    throw new ApiError(401, "Ankr API-ключ не задан. Создай бесплатный на https://www.ankr.com/rpc/ и положи: echo '{\"apiKey\":\"…\"}' | nalog ankr key set", EXIT.auth);
+  }
+  const fetchImpl = opts.fetchImpl ?? fetch;
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const maxAttempts = opts.maxAttempts ?? 3;
+  const timeoutMs = opts.timeoutMs ?? 30_000;
+  const chain = assertChain(opts.chain ?? DEFAULT_CHAIN);
+  const tier = opts.tier ?? 0;
+  const url = `${ankrBaseUrl(opts.baseUrl)}/${chain}/${apiKey.trim()}`;
+  const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method, params });
+
+  let lastErr = "";
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    let res: Response;
+    try {
+      const headers: Record<string, string> = { "content-type": "application/json", accept: "application/json" };
+      if (tier > 0) headers["Accept-Token-Tier"] = String(tier);
+      res = await fetchImpl(url, { method: "POST", headers, body, signal: AbortSignal.timeout(timeoutMs) });
+    } catch (e) {
+      lastErr = e instanceof Error ? e.message : String(e);
+      if (attempt < maxAttempts) { await sleep(500 * attempt); continue; }
+      throw new ApiError(0, `Ankr: сеть недоступна (${lastErr})`, EXIT.unknown);
+    }
+    if (res.status === 429 && attempt < maxAttempts) {
+      const raw = Number(res.headers.get("retry-after") ?? "2");
+      const wait = Number.isFinite(raw) ? Math.min(30, Math.max(1, raw)) : 2;
+      await sleep(wait * 1000); continue;
+    }
+    if (res.status >= 500 && attempt < maxAttempts) { await sleep(500 * attempt); continue; }
+
+    const tokenTier = res.headers.get("Token-Tier") ?? res.headers.get("token-tier");
+    const text = await res.text();
+    let data: RpcEnvelope | null = null;
+    try { data = text ? (JSON.parse(text) as RpcEnvelope) : null; } catch { data = null; }
+
+    if (!res.ok) {
+      const msg = data?.error?.message ?? `HTTP ${res.status}`;
+      if (res.status === 401 || res.status === 403) throw new ApiError(res.status, `Ankr: ${msg}`, EXIT.auth);
+      if (res.status === 429) throw new ApiError(429, `Ankr: ${msg}`, EXIT.rate);
+      throw new ApiError(res.status, `Ankr: ${msg}`, EXIT.internal);
+    }
+    if (data?.error) {
+      const code = data.error.code ?? 0;
+      const msg = data.error.message ?? "JSON-RPC error";
+      if (/unauthorized|api key|authenticate/i.test(msg) || code === -32000 && /key/i.test(msg)) {
+        throw new ApiError(401, `Ankr: ${msg}`, EXIT.auth);
+      }
+      if (code === -32601) throw new UsageError(`Ankr: метод не поддерживается: ${msg}`);
+      if (code === -32602) throw new ApiError(400, `Ankr: невалидные параметры: ${msg}`, EXIT.data);
+      throw new ApiError(500, `Ankr: ${msg} (code ${code})`, EXIT.internal);
+    }
+    return { result: data?.result as T, tokenTier };
+  }
+  throw new ApiError(0, lastErr || "Ankr: запрос не выполнен", EXIT.internal);
+}
+
+export interface TokenMeta { contract: string; symbol: string; decimals: number; }
+
+/** symbol()/decimals() у контракта. symbol: dynamic string или bytes32. */
+export async function tokenMeta(contract: string, apiKey: string, opts: AnkrOptions = {}): Promise<TokenMeta> {
+  assertAddress(contract);
+  const dec = await ankrCall<string>("eth_call", [{ to: contract, data: SEL_DECIMALS }, "latest"], apiKey, opts);
+  const decimals = Number(hexToBigInt(dec.result));
+  const sym = await ankrCall<string>("eth_call", [{ to: contract, data: SEL_SYMBOL }, "latest"], apiKey, opts);
+  return { contract, symbol: decodeSymbol(sym.result), decimals };
+}
+
+function decodeSymbol(hex: string): string {
+  if (!hex || hex === "0x") return "";
+  const b = Buffer.from(hex.slice(2), "hex");
+  if (b.length >= 64) {
+    // dynamic string: offset(32) + length(32) + data
+    const len = Number(BigInt("0x" + b.subarray(32, 64).toString("hex")));
+    if (len > 0 && len <= 64 && b.length >= 64 + len) return b.subarray(64, 64 + len).toString("utf8");
+  }
+  // bytes32 fallback
+  return b.subarray(0, 32).toString("utf8").replace(/\0+$/, "").trim();
+}
+
+export interface BalanceResult {
+  chain: string; address: string; native?: { symbol: string; balance: string; raw: string };
+  token?: TokenMeta & { balance: string; raw: string };
+}
+
+export async function getBalance(
+  address: string, apiKey: string,
+  o: AnkrOptions & { token?: string; native?: boolean } = {},
+): Promise<BalanceResult> {
+  assertAddress(address);
+  const chain = assertChain(o.chain ?? DEFAULT_CHAIN);
+  const out: BalanceResult = { chain, address };
+  if (o.native) {
+    const r = await ankrCall<string>("eth_getBalance", [address, "latest"], apiKey, { ...o, chain });
+    const raw = hexToBigInt(r.result);
+    out.native = { symbol: chain === "bsc" ? "BNB" : "ETH", balance: toDecimalString(raw, 18), raw: raw.toString() };
+  } else {
+    const contract = o.token ?? USDT_BSC;
+    const meta = await tokenMeta(contract, apiKey, { ...o, chain });
+    const r = await ankrCall<string>("eth_call", [{ to: contract, data: SEL_BALANCE_OF + padAddress(address).slice(2) }, "latest"], apiKey, { ...o, chain });
+    const raw = hexToBigInt(r.result);
+    out.token = { ...meta, balance: toDecimalString(raw, meta.decimals), raw: raw.toString() };
+  }
+  return out;
+}
+
+export interface TransferRow {
+  from: string; to: string; value: string; valueDecimal: string;
+  contract: string; txHash: string | null; blockNumber: number | null; logIndex: number | null;
+}
+
+/** Нормализация лога Transfer: сырая форма (topics/data) или декодированная TORPC (args). */
+export function normalizeTransfer(log: Record<string, unknown>, decimals: number): TransferRow {
+  const args = log.args as Record<string, unknown> | undefined;
+  let from: string, to: string, valueRaw: bigint;
+  if (args && typeof args === "object") {
+    from = String(args.from ?? ""); to = String(args.to ?? "");
+    valueRaw = BigInt(String(args.value ?? "0"));
+  } else {
+    const topics = (log.topics as string[]) ?? [];
+    from = topics[1] ? "0x" + topics[1].slice(-40) : "";
+    to = topics[2] ? "0x" + topics[2].slice(-40) : "";
+    const dataStr = String(log.data ?? "0x");
+    valueRaw = dataStr.startsWith("0x") ? hexToBigInt(dataStr) : BigInt(dataStr || "0");
+  }
+  const txHash = (log.transactionHash ?? log.tx_hash ?? log.tx ?? null) as string | null;
+  const bnRaw = log.blockNumber ?? log.block_number ?? log.block ?? null;
+  const liRaw = log.logIndex ?? log.log_index ?? log.tx_index ?? null;
+  const contract = String(log.address ?? log.contract ?? "");
+  return {
+    from: from.toLowerCase(), to: to.toLowerCase(),
+    value: valueRaw.toString(), valueDecimal: toDecimalString(valueRaw, decimals),
+    contract: contract.toLowerCase(),
+    txHash: txHash ? String(txHash) : null,
+    blockNumber: bnRaw != null ? Number(typeof bnRaw === "string" && bnRaw.startsWith("0x") ? hexToBigInt(bnRaw) : bnRaw) : null,
+    logIndex: liRaw != null ? Number(typeof liRaw === "string" && liRaw.startsWith("0x") ? hexToBigInt(liRaw) : liRaw) : null,
+  };
+}
+
+export interface TransfersResult { chain: string; address: string; token: TokenMeta; direction: string; count: number; chunks: number; truncated: boolean; rows: TransferRow[]; }
+
+const CHUNK_BLOCKS = 5000;
+
+export async function getTransfers(
+  address: string, apiKey: string,
+  o: AnkrOptions & { token?: string; direction?: "in" | "out" | "all"; fromBlock?: number; toBlock?: number; blocks?: number; maxChunks?: number } = {},
+): Promise<TransfersResult> {
+  assertAddress(address);
+  const chain = assertChain(o.chain ?? DEFAULT_CHAIN);
+  const direction = o.direction ?? "in";
+  if (!["in", "out", "all"].includes(direction)) throw new UsageError("--direction: in | out | all");
+  const contract = assertAddress(o.token ?? USDT_BSC);
+  const meta = await tokenMeta(contract, apiKey, { ...o, chain });
+
+  const latest = Number(hexToBigInt((await ankrCall<string>("eth_blockNumber", [], apiKey, { ...o, chain })).result));
+  let toBlock = o.toBlock ?? latest;
+  let fromBlock = o.fromBlock ?? Math.max(0, toBlock - (o.blocks ?? 10000) + 1);
+  if (o.fromBlock != null && o.toBlock == null) toBlock = latest;
+  if (fromBlock > toBlock) throw new UsageError("--from-block больше --to-block");
+  const maxChunks = o.maxChunks ?? 20;
+
+  const topics: (string | null)[] = [TRANSFER_TOPIC];
+  if (direction === "in") { topics.push(null); topics.push(padAddress(address)); }
+  else if (direction === "out") { topics.push(padAddress(address)); topics.push(null); }
+  else { topics.push(null); topics.push(null); }
+
+  const rows: TransferRow[] = [];
+  let chunks = 0;
+  let truncated = false;
+  for (let start = fromBlock; start <= toBlock; start += CHUNK_BLOCKS) {
+    if (chunks >= maxChunks) { truncated = true; break; }
+    const end = Math.min(start + CHUNK_BLOCKS - 1, toBlock);
+    const params = [{ address: contract, topics, fromBlock: "0x" + start.toString(16), toBlock: "0x" + end.toString(16) }];
+    const r = await ankrCall<unknown[]>("eth_getLogs", params, apiKey, { ...o, chain });
+    const logs = Array.isArray(r.result) ? r.result : [];
+    for (const lg of logs) {
+      const row = normalizeTransfer(lg as Record<string, unknown>, meta.decimals);
+      if (direction === "all") {
+        const a = address.toLowerCase();
+        if (row.from !== a && row.to !== a) continue;
+      }
+      rows.push(row);
+    }
+    chunks++;
+  }
+  return { chain, address, token: meta, direction, count: rows.length, chunks, truncated, rows };
+}

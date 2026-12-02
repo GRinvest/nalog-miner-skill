@@ -193,6 +193,7 @@ nalog keys | version | help
 |---|---|---|
 | Bybit | только чтение: история сделок, вводов, выводов; ключ строго read-only | [`integrations/bybit/README.md`](integrations/bybit/README.md) |
 | SafeTrade | только чтение: история сделок, вводов, выводов; ключ с минимальными правами | [`integrations/safetrade/README.md`](integrations/safetrade/README.md) |
+| Ankr RPC | блокчейн, только чтение: баланс и переводы токена по адресу (BSC, USDT BEP20); нужен API-ключ Ankr | [`integrations/ankr/README.md`](integrations/ankr/README.md) |
 
 Когда человек говорит «возьми историю с Bybit» (или другого сервиса) — открой
 README интеграции и работай по нему. Команды интеграций встроены в тот же CLI

@@ -13,9 +13,11 @@ import {
   keysFilePath,
   listConfiguredServices,
   readPending,
+  resolveAnkrKey,
   resolveBybitCreds,
   resolveKey,
   resolveSafetradeCreds,
+  saveAnkrKey,
   saveBybitCreds,
   saveKey,
   saveSafetradeCreds,
@@ -40,6 +42,14 @@ import {
   safetradeGet,
   timeRange,
 } from "../integrations/safetrade/safetrade.js";
+import {
+  ankrCall,
+  assertAddress,
+  getBalance,
+  getTransfers,
+  hexToBigInt,
+  DEFAULT_CHAIN,
+} from "../integrations/ankr/ankr.js";
 import {
   apiVersion,
   assertMethod,
@@ -181,6 +191,12 @@ SafeTrade (только чтение; подробности: integrations/safet
   nalog safetrade trades --market btcusdt --from 2026-11-01 --to 2026-11-30
   nalog safetrade deposits --coin usdt --from 2026-11-01 --to 2026-11-30
   nalog safetrade withdrawals --type onchain --from 2026-11-01 --to 2026-11-30
+
+Ankr RPC (блокчейн, только чтение; подробности: integrations/ankr/README.md):
+  echo '{"apiKey":"…"}' | nalog ankr key set        # keys.json, секция ankr (600); ключ бесплатный: ankr.com/rpc
+  nalog ankr doctor                               # chainId + последний блок (по умолчанию bsc)
+  nalog ankr balance --address 0x… [--token 0x… | --native] [--chain bsc]
+  nalog ankr transfers --address 0x… [--direction in|out|all] [--blocks N | --from-block N --to-block N]
 
 Прочее:
   nalog call GET /journal --query limit=5
@@ -399,6 +415,9 @@ async function run(): Promise<number> {
 
     case "safetrade":
       return runSafetrade(args);
+
+    case "ankr":
+      return runAnkr(args);
 
     default:
       throw new UsageError(`неизвестная команда «${cmd}». Запусти: nalog help`);
@@ -627,6 +646,98 @@ async function runSafetrade(args: Args): Promise<number> {
   }
 
   throw new UsageError("команды: nalog safetrade key set | doctor | trades | deposits | withdrawals");
+}
+
+async function runAnkr(args: Args): Promise<number> {
+  const sub = args.positional[1] ?? "help";
+  const flags = args.flags;
+
+  if (sub === "key") {
+    if (args.positional[2] !== "set") {
+      throw new UsageError(`используй: echo '{"apiKey":"…"}' | nalog ankr key set`);
+    }
+    const raw = (await readStdin()).trim();
+    if (!raw) throw new UsageError("передай JSON с apiKey в stdin");
+    const parsed = parseJson(raw) as { apiKey?: unknown };
+    if (typeof parsed.apiKey !== "string" || !parsed.apiKey.trim()) {
+      throw new UsageError(`нужен JSON {"apiKey":"…"} с непустой строкой`);
+    }
+    const path = saveAnkrKey(parsed.apiKey);
+    out({ ok: true, path, mode: "600" });
+    return EXIT.ok;
+  }
+
+  const info = resolveAnkrKey();
+  if (!info.key) {
+    throw new ApiError(
+      401,
+      `Ankr API-ключ не найден. Создай бесплатный на https://www.ankr.com/rpc/ и передай: ` +
+        `echo '{"apiKey":"…"}' | nalog ankr key set (файл ${keysFilePath()}, секция ankr, права 600). Либо ANKR_API_KEY.`,
+      EXIT.auth,
+    );
+  }
+  const apiKey = info.key;
+  const chain = str(flags, "chain") ?? DEFAULT_CHAIN;
+  const tierRaw = str(flags, "tier");
+  let tier = 0;
+  if (tierRaw !== undefined) {
+    tier = Number(tierRaw);
+    if (![0, 1, 2].includes(tier)) throw new UsageError("--tier: 0 | 1 | 2");
+  }
+  const opts = { baseUrl: str(flags, "base-url"), chain, tier };
+
+  if (sub === "doctor") {
+    const cid = await ankrCall<string>("eth_chainId", [], apiKey, opts);
+    const bn = await ankrCall<string>("eth_blockNumber", [], apiKey, opts);
+    const warnings: string[] = [];
+    if (info.source === "file" && info.mode && info.mode !== "600") {
+      warnings.push(`права на ${info.path}: ${info.mode}, нужно 600`);
+    }
+    out({
+      ok: warnings.length === 0,
+      chain,
+      chainId: Number(hexToBigInt(cid.result)),
+      latestBlock: Number(hexToBigInt(bn.result)),
+      tokenTier: bn.tokenTier,
+      key: { source: info.source, path: info.path, mode: info.mode },
+      warnings,
+    });
+    return warnings.length === 0 ? EXIT.ok : EXIT.data;
+  }
+
+  if (sub === "balance") {
+    const address = str(flags, "address");
+    if (!address) throw new UsageError("нужен --address 0x…");
+    assertAddress(address);
+    out(await getBalance(address, apiKey, { ...opts, native: flags.has("native"), token: str(flags, "token") }));
+    return EXIT.ok;
+  }
+
+  if (sub === "transfers") {
+    const address = str(flags, "address");
+    if (!address) throw new UsageError("нужен --address 0x…");
+    assertAddress(address);
+    const direction = (str(flags, "direction") ?? "in") as "in" | "out" | "all";
+    const num = (name: string): number | undefined => {
+      const v = str(flags, name);
+      if (v === undefined) return undefined;
+      const n = Number(v);
+      if (!Number.isInteger(n) || n < 0) throw new UsageError(`--${name} — целое >= 0`);
+      return n;
+    };
+    out(await getTransfers(address, apiKey, {
+      ...opts,
+      token: str(flags, "token"),
+      direction,
+      fromBlock: num("from-block"),
+      toBlock: num("to-block"),
+      blocks: num("blocks"),
+      maxChunks: num("max-chunks"),
+    }));
+    return EXIT.ok;
+  }
+
+  throw new UsageError("команды: nalog ankr key set | doctor | balance | transfers");
 }
 
 function validateCallBody(body: unknown): unknown {
