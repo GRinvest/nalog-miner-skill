@@ -3,10 +3,11 @@
 Part of the `nalog-miner-skill` package. Accounting rules live in the root [`SKILL.md`](../../SKILL.md);
 this file is only about Bybit.
 
-> **Ask the human for a READ-ONLY key only.** No trade, withdraw, or transfer
-> permissions. Never ask for a write key and never suggest creating one. This
-> integration cannot trade or withdraw — the code allowlists 4 GET paths and
-> has no POST. If the key is not read-only, the CLI refuses (exit 3).
+> **Ask the human for a READ-ONLY key** (`readOnly=1`). Never ask for a write
+> key. Bybit still lists Contract, Spot, and Wallet on a read-only key so
+> orders and history are visible; those entries are not trade rights. A
+> read-only key cannot place orders, withdraw, or transfer. The code allowlists
+> 4 GET paths and has no POST. If `readOnly` is not 1, the CLI refuses (exit 3).
 
 ## What it does
 
@@ -19,12 +20,13 @@ this file is only about Bybit.
 ## Key
 
 How the human creates the key: Bybit → API Management → Create New Key →
-**Read-Only** (system-generated, HMAC), do not select permissions, IP whitelist
-optional. They pass the agent `apiKey` + `apiSecret`.
+**Read-Only** (system-generated, HMAC), IP whitelist optional. Permission
+lists on that key are visibility for orders and history, not write rights.
+They pass the agent `apiKey` + `apiSecret`.
 
 ```bash
 echo '{"apiKey":"…","apiSecret":"…"}' | nalog bybit key set   # keys.json, bybit section, mode 600
-nalog bybit doctor          # checks readOnly=1 and no write permissions; otherwise exit 3
+nalog bybit doctor          # checks readOnly=1; otherwise exit 3
 ```
 
 The key lives in the shared file `~/.config/nalog/keys.json` (600), section

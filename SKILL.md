@@ -215,7 +215,7 @@ Catalog and rules for adding one: [`integrations/README.md`](integrations/README
 
 | Service | What it does | README |
 |---|---|---|
-| Bybit | read-only: trade, deposit, and withdrawal history; key must be strictly read-only | [`integrations/bybit/README.md`](integrations/bybit/README.md) |
+| Bybit | read-only: trade, deposit, and withdrawal history; key must have readOnly=1 (permission lists are visibility, not trade rights) | [`integrations/bybit/README.md`](integrations/bybit/README.md) |
 | SafeTrade | read-only: trade, deposit, and withdrawal history; key with minimal permissions | [`integrations/safetrade/README.md`](integrations/safetrade/README.md) |
 | Ankr RPC | chain, read-only: address balance and token transfers (BSC, USDT BEP20); needs an Ankr API key | [`integrations/ankr/README.md`](integrations/ankr/README.md) |
 

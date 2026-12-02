@@ -543,8 +543,8 @@ async function runBybit(args: Args): Promise<number> {
   if (!info.creds) {
     throw new ApiError(
       401,
-      `Bybit key not found. Ask the human for a READ-ONLY key (Bybit → API Management, ` +
-        `no trade/withdraw/transfer permissions) and pass: echo '{"apiKey":"…","apiSecret":"…"}' | nalog bybit key set ` +
+      `Bybit key not found. Ask the human for a READ-ONLY key (Bybit → API Management) ` +
+        `and pass: echo '{"apiKey":"…","apiSecret":"…"}' | nalog bybit key set ` +
         `(file ${keysFilePath()}, bybit section, mode 600). Or BYBIT_API_KEY + BYBIT_API_SECRET.`,
       EXIT.auth,
     );

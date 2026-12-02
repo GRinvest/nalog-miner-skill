@@ -82,12 +82,8 @@ test("assertReadOnly: readOnly=0 is refused (exit 3)", () => {
   assert.throws(() => assertReadOnly({ readOnly: 0, permissions: {} }), (e) => e.exit === EXIT.auth);
 });
 
-test("assertReadOnly: readOnly=1 with write permissions is refused", () => {
-  assert.throws(() => assertReadOnly({ readOnly: 1, permissions: { Wallet: ["Withdraw"] } }), (e) => e.exit === EXIT.auth);
-  assert.throws(() => assertReadOnly({ readOnly: 1, permissions: { Spot: ["SpotTrade"] } }), (e) => e.exit === EXIT.auth);
-});
-
-test("assertReadOnly: clean read-only (empty permissions) is ok", () => {
+test("assertReadOnly: readOnly=1 with visibility permissions is ok", () => {
+  assertReadOnly({ readOnly: 1, permissions: { ContractTrade: ["Order", "Position"], Spot: ["SpotTrade"], Wallet: ["AccountTransfer"] } });
   assertReadOnly({ readOnly: 1, permissions: { ContractTrade: [], Spot: [], Wallet: [] } });
 });
 

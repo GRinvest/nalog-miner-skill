@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.2 — Bybit: readOnly=1 is enough
+
+A Bybit Read-Only key still lists Contract, Spot, Wallet and similar scopes.
+Those are visibility for orders and history, not trade rights. The CLI no longer
+refuses a readOnly=1 key because those lists are non-empty. It still refuses
+readOnly=0. The code allowlist stays 4 GET paths.
+
 ## 1.6.1 — agent-facing text is English
 
 The skill name is `nalog-miner-skill` (it was `crypto-buhgalteria`). Everything an agent reads is English: `SKILL.md`, install guides, integration READMEs, CLI help, and error strings. The root `README.md` stays Russian for the human. The OpenAPI snapshot is unchanged: it is a mirror of the live API, and translating it would break the contract check.

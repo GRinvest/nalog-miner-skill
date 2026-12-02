@@ -6,9 +6,11 @@
  * What it cannot do and will not do: trade, withdraw, transfer. There is no
  * POST path in the code — the allowlist below guarantees that structurally.
  *
- * Ask the human for a READ-ONLY key only (no trade/withdraw/transfer permissions).
- * Every data command checks the key via query-api first and refuses if the key
- * is not read-only or has any write permission.
+ * Ask the human for a READ-ONLY key (readOnly=1). Bybit lists Contract, Spot,
+ * Wallet and similar entries on that key so history and orders are visible;
+ * those entries are not trade rights. A read-only key cannot place orders,
+ * withdraw, or transfer. Every data command checks readOnly via query-api
+ * and refuses only when readOnly is not 1.
  *
  * No business logic here: rates, FIFO, taxes, and balances are computed by the
  * accounting server. This module is a thin transport: signature, pages, date windows.
@@ -194,29 +196,17 @@ export interface KeyInfoResult {
 }
 
 /**
- * The key must be read-only (readOnly=1) and have NO write permissions.
- * A Bybit Read-Only key does not let you pick permissions — every permissions array is empty.
- * If any permission exists (trade/withdraw/transfer), refuse.
+ * Refuse only when Bybit says the key is not read-only (readOnly !== 1).
+ * On a Read-Only key Bybit still lists ContractTrade, Spot, Wallet and similar
+ * arrays. Those are visibility scopes for orders and history, not write rights.
+ * A read-only key cannot place orders, withdraw, or transfer.
  */
 export function assertReadOnly(info: KeyInfoResult): void {
   if (info.readOnly !== 1) {
     throw new ApiError(
       403,
-      "The Bybit key is NOT read-only (readOnly=0). The integration works only with keys that have no write permissions. " +
-        "Create a Read-Only key in Bybit, API Management, and pass it.",
-      EXIT.auth,
-    );
-  }
-  const perms = info.permissions ?? {};
-  const granted: string[] = [];
-  for (const [group, arr] of Object.entries(perms)) {
-    if (Array.isArray(arr) && arr.length > 0) granted.push(`${group}: ${arr.join(", ")}`);
-  }
-  if (granted.length > 0) {
-    throw new ApiError(
-      403,
-      `The Bybit key is marked read-only but has permissions: ${granted.join("; ")}. ` +
-        "Need a key with NO trade, withdraw, or transfer permissions. Create a clean Read-Only key.",
+      "The Bybit key is NOT read-only (readOnly=0). Create a Read-Only key in Bybit, API Management, and pass it. " +
+        "Permission lists on a read-only key are visibility for orders and history, not trade rights.",
       EXIT.auth,
     );
   }
