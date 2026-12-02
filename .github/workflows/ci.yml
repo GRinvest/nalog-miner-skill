@@ -1,0 +1,47 @@
+# CI навыка: тесты в чистом окружении + сверка контракта с живым продом.
+# Секреты не нужны: репозиторий публичный, GitHub-hosted runners бесплатны.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 3 * * *" # ежедневно 03:00 UTC (10:00 Красноярск): только дрейф контракта
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Сборка + 111 тестов на всех поддерживаемых мажорах Node (engines: >=20).
+  test:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  # Снимок api/openapi.json против живого /api/v1/openapi.json прода.
+  # Красный job = прод ушёл вперёд: обнови снимок (check:contract --write) и навык.
+  # Скрипт без зависимостей — установка не нужна.
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/check-contract.mjs
