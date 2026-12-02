@@ -77,6 +77,32 @@ export function assertChain(c: string): string {
   return c;
 }
 
+/**
+ * Дашборд Ankr выдаёт эндпоинт-URL с зашитым ключом (rpc.ankr.com/multichain/<key>),
+ * а не голый ключ. Принимаем URL или голый ключ; из URL берём последний сегмент пути.
+ * Тот же ключ работает на per-chain путях rpc.ankr.com/<chain>/<key> (проверено живьём).
+ */
+export function extractAnkrKey(raw: string): string {
+  const s = raw.trim();
+  if (!s) throw new UsageError("пустой ключ/эндпоинт Ankr");
+  let candidate = s;
+  if (/^https?:\/\//i.test(s)) {
+    let u: URL;
+    try {
+      u = new URL(s);
+    } catch {
+      throw new UsageError(`невалидный URL: ${s.slice(0, 60)}`);
+    }
+    const seg = u.pathname.split("/").filter(Boolean).pop();
+    if (!seg) throw new UsageError("в URL нет ключа (последний сегмент пути пуст)");
+    candidate = seg;
+  }
+  if (!/^[A-Za-z0-9_-]{16,128}$/.test(candidate)) {
+    throw new UsageError("ключ Ankr: ожидается 16–128 символов [A-Za-z0-9_-] либо эндпоинт-URL rpc.ankr.com/…/<key>");
+  }
+  return candidate;
+}
+
 function padAddress(a: string): string {
   return "0x" + "0".repeat(24) + a.slice(2).toLowerCase();
 }

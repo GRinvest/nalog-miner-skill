@@ -45,6 +45,7 @@ import {
 import {
   ankrCall,
   assertAddress,
+  extractAnkrKey,
   getBalance,
   getTransfers,
   hexToBigInt,
@@ -654,15 +655,21 @@ async function runAnkr(args: Args): Promise<number> {
 
   if (sub === "key") {
     if (args.positional[2] !== "set") {
-      throw new UsageError(`используй: echo '{"apiKey":"…"}' | nalog ankr key set`);
+      throw new UsageError(`используй: echo '{"apiKey":"…"}' | nalog ankr key set (можно эндпоинт-URL)`);
     }
     const raw = (await readStdin()).trim();
-    if (!raw) throw new UsageError("передай JSON с apiKey в stdin");
-    const parsed = parseJson(raw) as { apiKey?: unknown };
-    if (typeof parsed.apiKey !== "string" || !parsed.apiKey.trim()) {
-      throw new UsageError(`нужен JSON {"apiKey":"…"} с непустой строкой`);
+    if (!raw) throw new UsageError("передай ключ, эндпоинт-URL или JSON {apiKey|endpoint} в stdin");
+    let key: string;
+    if (raw.startsWith("{")) {
+      const parsed = parseJson(raw) as { apiKey?: unknown; endpoint?: unknown };
+      const v = typeof parsed.apiKey === "string" && parsed.apiKey.trim() ? parsed.apiKey
+        : typeof parsed.endpoint === "string" && parsed.endpoint.trim() ? parsed.endpoint : null;
+      if (!v) throw new UsageError(`нужен JSON {"apiKey":"…"} или {"endpoint":"https://rpc.ankr.com/…/<key>"}`);
+      key = extractAnkrKey(v);
+    } else {
+      key = extractAnkrKey(raw);
     }
-    const path = saveAnkrKey(parsed.apiKey);
+    const path = saveAnkrKey(key);
     out({ ok: true, path, mode: "600" });
     return EXIT.ok;
   }

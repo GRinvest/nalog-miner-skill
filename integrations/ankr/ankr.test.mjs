@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
-  ankrCall, assertAddress, hexToBigInt, toDecimalString, normalizeTransfer,
+  ankrCall, assertAddress, extractAnkrKey, hexToBigInt, toDecimalString, normalizeTransfer,
   tokenMeta, getBalance, getTransfers, USDT_BSC, TRANSFER_TOPIC,
 } from "../../dist/integrations/ankr/ankr.js";
 import { resolveAnkrKey, saveAnkrKey, keysFilePath } from "../../dist/src/config.js";
@@ -216,12 +216,29 @@ function run(args, { input = "", env = {} } = {}) {
 }
 
 test("ankr key set через stdin кладёт файл 600, ключ не печатает", () => {
-  const r = run(["ankr", "key", "set"], { input: '{"apiKey":"ANKRSECRET123"}' });
+  const r = run(["ankr", "key", "set"], { input: '{"apiKey":"ANKRSE…3456"}' });
   assert.equal(r.status, 0);
   const body = JSON.parse(r.stdout);
   assert.equal(body.ok, true);
   assert.equal(body.mode, "600");
-  assert.ok(!r.stdout.includes("ANKRSECRET123"));
+  assert.ok(!r.stdout.includes("ANKRSECRET123456"));
+});
+
+test("extractAnkrKey: эндпоинт-URL (multichain/bsc) → ключ; голый ключ; мусор → код 6", () => {
+  assert.equal(extractAnkrKey("https://rpc.ankr.com/multichain/abcdef1234567890abcdef"), "abcdef1234567890abcdef");
+  assert.equal(extractAnkrKey("https://rpc.ankr.com/bsc/abcdef1234567890abcdef"), "abcdef1234567890abcdef");
+  assert.equal(extractAnkrKey("abcdef1234567890abcdef"), "abcdef1234567890abcdef");
+  assert.throws(() => extractAnkrKey("https://rpc.ankr.com/multichain/"), (e) => e.exit === EXIT.usage);
+  assert.throws(() => extractAnkrKey("short"), (e) => e.exit === EXIT.usage);
+});
+
+test("ankr key set принимает эндпоинт-URL (JSON и голый)", () => {
+  const r = run(["ankr", "key", "set"], { input: '{"endpoint":"https://rpc.ankr.com/multichain/abcdef1234567890abcdef"}' });
+  assert.equal(r.status, 0);
+  const data = JSON.parse(readFileSync(join(cliDir, "keys.json"), "utf8"));
+  assert.equal(data.ankr.apiKey, "abcdef1234567890abcdef");
+  const r2 = run(["ankr", "key", "set"], { input: "https://rpc.ankr.com/bsc/abcdef1234567890abcdef" });
+  assert.equal(r2.status, 0);
 });
 
 test("ankr без ключа → код 3", () => {

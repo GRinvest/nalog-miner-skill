@@ -24,9 +24,15 @@
 Эндпоинт: `https://rpc.ankr.com/<chain>/<key>`, chain по умолчанию `bsc`.
 
 ```bash
-echo '{"apiKey":"…"}' | nalog ankr key set    # keys.json, секция ankr, 600
+# Дашборд Ankr выдаёт эндпоинт-URL с зашитым ключом — key set принимает его как есть:
+echo '{"endpoint":"https://rpc.ankr.com/multichain/<key>"}' | nalog ankr key set
+# либо голый ключ/URL: echo '{"apiKey":"…"}' | nalog ankr key set
 nalog ankr doctor                            # chainId (bsc=56) + последний блок
 ```
+
+Ключ из URL автоматически извлекается (последний сегмент пути). Тот же ключ
+работает на per-chain путях `rpc.ankr.com/<chain>/<key>` — проверено живьём;
+интеграция использует именно их (bsc по умолчанию).
 
 Ключ живёт в едином файле всех сервисов `~/.config/nalog/keys.json` (600),
 секция `ankr`. Альтернатива — `ANKR_API_KEY`. Не класть в репо/аргументы/логи.
