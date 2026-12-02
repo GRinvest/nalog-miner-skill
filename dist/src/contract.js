@@ -25,6 +25,7 @@ export const RESOURCES = {
     banks: { path: "/banks", id: false, methods: ["GET"] },
     meters: { path: "/meters", id: true, methods: ["GET", "POST", "PUT", "DELETE"], draft: "MeterDraft" },
     power: { path: "/power", id: false, methods: ["GET", "POST", "PUT"], draft: "PowerDraft" },
+    tariffs: { path: "/tariffs", id: false, methods: ["GET", "POST"], draft: "TariffDraft" },
 };
 export function resourceNames() {
     return Object.keys(RESOURCES);

@@ -1830,7 +1830,57 @@ export interface paths {
                 };
             };
         };
-        put?: never;
+        /** Показания: изменить существующий месяц (не создаёт; вложения без поля files сохраняются) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PowerDraft"];
+                };
+            };
+            responses: {
+                /** @description Успех */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OkResult"];
+                    };
+                };
+                /** @description Показания за этот месяц не найдены */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: {
+                                message?: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Показания/расход не сходятся или период закрыт */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: {
+                                message?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
         /** Показания: заполнить месяц (пустые поля очищают месяц) */
         post: {
             parameters: {
@@ -2033,6 +2083,198 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["Me"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tariffs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Тарифы: сетка ступеней на дату (без date — все сетки) */
+        get: {
+            parameters: {
+                query?: {
+                    date?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Успех */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TariffGridList"];
+                    };
+                };
+                /** @description Неверная дата */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: {
+                                message?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Тарифы: задать сетку с даты (старые сетки сохраняются, прошлые месяцы не пересчитываются) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TariffDraft"];
+                };
+            };
+            responses: {
+                /** @description Успех */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OkResult"];
+                    };
+                };
+                /** @description Сетка уже использована в расчёте — добавьте сетку с более поздней датой */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: {
+                                message?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tariffs/{validFrom}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Тарифы: удалить сетку (нельзя, если она использована в расчёте) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    validFrom: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Успех */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OkResult"];
+                    };
+                };
+                /** @description Сетка использована в расчёте */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: {
+                                message?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/power/month": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Показания: итог месяца — расход, стоимость и разбивка по ступеням */
+        get: {
+            parameters: {
+                query: {
+                    year: number;
+                    month: number;
+                    meterId?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Успех */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PowerMonth"];
+                    };
+                };
+                /** @description Укажите year и month */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: {
+                                message?: string;
+                            };
+                        };
                     };
                 };
             };
@@ -2339,6 +2581,74 @@ export interface components {
         };
         PowerList: {
             items?: components["schemas"]["PowerRow"][];
+        };
+        TariffStepDraft: {
+            /** @description Нижняя граница ступени, кВт·ч */
+            fromKwh: string;
+            /** @description Верхняя граница; пусто только у последней ступени */
+            toKwh?: string | null;
+            /** @description ₽ за кВт·ч */
+            price: string;
+        };
+        TariffGrid: {
+            /** Format: date */
+            validFrom?: string;
+            /** Format: date */
+            nextValidFrom?: string | null;
+            steps?: components["schemas"]["TariffStepDraft"][];
+        };
+        TariffGridList: {
+            items?: components["schemas"]["TariffGrid"][];
+        };
+        /**
+         * @example {
+         *       "validFrom": "2027-01-01",
+         *       "steps": [
+         *         {
+         *           "fromKwh": "0",
+         *           "toKwh": "3000",
+         *           "price": "4.5"
+         *         },
+         *         {
+         *           "fromKwh": "3001",
+         *           "toKwh": null,
+         *           "price": "5.2"
+         *         }
+         *       ]
+         *     }
+         */
+        TariffDraft: {
+            /**
+             * Format: date
+             * @description С какой даты действует сетка (может быть в прошлом)
+             */
+            validFrom: string;
+            steps: components["schemas"]["TariffStepDraft"][];
+        };
+        TariffBand: {
+            fromKwh?: string;
+            toKwh?: string | null;
+            price?: string;
+            /** @description Сколько кВт·ч попало в ступень */
+            kwh?: string;
+            costRub?: string;
+        };
+        PowerMonth: {
+            year?: number;
+            month?: number;
+            filled?: boolean;
+            meterCount?: number;
+            totalKwh?: string | null;
+            miningKwh?: string | null;
+            householdKwh?: string | null;
+            costRub?: string | null;
+            deductionRub?: string | null;
+            /**
+             * Format: date
+             * @description Сетка, по которой посчитан месяц
+             */
+            tariffValidFrom?: string | null;
+            byStep?: components["schemas"]["TariffBand"][];
         };
         Balance: {
             serviceId?: number;

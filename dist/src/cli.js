@@ -7,9 +7,10 @@
  * Exit code: 0 success · 2 data/rule · 3 key · 4 rate limit · 5 outcome unknown · 6 usage error.
  */
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { previewPower } from "./tariffs.js";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { KEY_PREFIX, baseUrl, keysFilePath, listConfiguredServices, readPending, resolveAnkrKey, resolveBybitCreds, resolveKey, resolveSafetradeCreds, saveAnkrKey, saveBybitCreds, saveKey, saveSafetradeCreds, } from "./config.js";
+import { KEY_PREFIX, baseUrl, configDir, ensureConfigDir, keysFilePath, listConfiguredServices, readPending, resolveAnkrKey, resolveBybitCreds, resolveKey, resolveSafetradeCreds, saveAnkrKey, saveBybitCreds, saveKey, saveSafetradeCreds, } from "./config.js";
 import { ASSET_WINDOW_MS, TRADE_WINDOW_MS, assertCategory, assertReadOnly, assertWithdrawType, bybitGet, chunkWindows, fetchAllRows, parseDate, preflightReadOnly, } from "../integrations/bybit/bybit.js";
 import { assertSide, assertWithdrawType as assertSafetradeType, fetchAllPages, safetradeGet, timeRange, } from "../integrations/safetrade/safetrade.js";
 import { ankrCall, assertAddress, extractAnkrKey, getBalance, getTransfers, hexToBigInt, DEFAULT_CHAIN, } from "../integrations/ankr/ankr.js";
@@ -65,6 +66,63 @@ async function readStdin() {
     for await (const chunk of process.stdin)
         chunks.push(Buffer.from(chunk));
     return Buffer.concat(chunks).toString("utf8");
+}
+function tariffsCachePath() {
+    return join(configDir(), "tariffs.json");
+}
+function readTariffCache() {
+    const path = tariffsCachePath();
+    if (!existsSync(path))
+        return null;
+    try {
+        const data = JSON.parse(readFileSync(path, "utf8"));
+        return Array.isArray(data.items) ? data.items : null;
+    }
+    catch {
+        return null;
+    }
+}
+function asBody(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+        throw new UsageError("body must be a JSON object");
+    }
+    return value;
+}
+/** Local preview for --dry-run: cached grids, no network. The server stays authoritative. */
+function powerPreview(body) {
+    const grids = readTariffCache();
+    if (!grids) {
+        return { available: false, reason: "no tariff cache — run `nalog tariffs` once (without --date) to cache grids" };
+    }
+    const row = body;
+    if (row.year == null || row.month == null)
+        return null;
+    const preview = previewPower(grids, {
+        year: Number(row.year),
+        month: Number(row.month),
+        meterStart: row.meterStart,
+        meterEnd: row.meterEnd,
+    });
+    return preview;
+}
+async function warnOnMismatch(flags, body, preview) {
+    if (!preview || preview.available !== true)
+        return;
+    const row = body;
+    if (row.year == null || row.month == null)
+        return;
+    try {
+        const res = (await client(flags).get("/power/month", {
+            query: { year: String(row.year), month: String(row.month) },
+        }));
+        const local = typeof preview.costRub === "string" ? preview.costRub : null;
+        if (res && res.costRub != null && local != null && res.costRub !== local) {
+            process.stderr.write(`${JSON.stringify({ warning: "preview_mismatch", local, server: res.costRub })}\n`);
+        }
+    }
+    catch {
+        // Best effort: the save already succeeded, the preview is informational.
+    }
 }
 async function readBody(flags) {
     const inline = str(flags, "json");
@@ -190,6 +248,12 @@ Ankr RPC (chain, read-only; details: integrations/ankr/README.md):
   nalog ankr balance --address 0x… [--token 0x… | --native] [--chain bsc]
   nalog ankr transfers --address 0x… [--direction in|out|all] [--blocks N | --from-block N --to-block N]
 
+Electricity tariffs (grids are effective-dated; past months never recalculate):
+  nalog tariffs [--date YYYY-MM-DD]      # grid at date; no date = all grids + local cache for --dry-run
+  nalog add tariff --from 2027-01-01 --file grid.json
+                                         # {"validFrom":"2027-01-01","steps":[{"fromKwh":"0","toKwh":"3000","price":"4.5"},…]}
+  nalog delete tariff --from 2027-01-01 --yes
+
 Other:
   nalog call GET /journal --query limit=5
   nalog add journal --json '...' --dry-run
@@ -297,6 +361,17 @@ async function run() {
             out(await client(args.flags).get("/cbr-rate", { query: { date } }));
             return EXIT.ok;
         }
+        case "tariffs": {
+            const date = str(args.flags, "date");
+            const res = await client(args.flags).get("/tariffs", date ? { query: { date } } : undefined);
+            if (!date) {
+                ensureConfigDir();
+                const items = res.items ?? [];
+                writeFileSync(tariffsCachePath(), `${JSON.stringify({ savedAt: new Date().toISOString(), items }, null, 2)}\n`);
+            }
+            out(res);
+            return EXIT.ok;
+        }
         case "list": {
             const name = args.positional[1];
             if (!name)
@@ -317,14 +392,33 @@ async function run() {
             return EXIT.ok;
         }
         case "add": {
-            const name = args.positional[1];
-            if (!name)
-                throw new UsageError(`name a resource: ${resourceNames().join(", ")}`);
+            const rawName = args.positional[1];
+            if (!rawName)
+                throw new UsageError(`name a resource: ${resourceNames().join(", ")}, tariff`);
+            if (rawName === "tariff" || rawName === "tariffs") {
+                const body = asBody(await readBody(args.flags));
+                const from = str(args.flags, "from");
+                if (from)
+                    body.validFrom = from;
+                if (typeof body.validFrom !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(body.validFrom)) {
+                    throw new UsageError("tariff needs validFrom YYYY-MM-DD (in the body or --from)");
+                }
+                if (!Array.isArray(body.steps) || body.steps.length === 0) {
+                    throw new UsageError("tariff needs steps: [{fromKwh, toKwh|null, price}]");
+                }
+                out(await client(args.flags).post("/tariffs", { body, dryRun, idempotencyKey: idem }));
+                return EXIT.ok;
+            }
+            const name = rawName;
             const r = assertMethod(name, "POST");
             const body = validateDraft(name, coercePowerNumbers(name, await readBody(args.flags)));
             if (name === "journal")
                 assertJournalRules(body);
-            out(await client(args.flags).post(r.path, { body, dryRun, idempotencyKey: idem }));
+            const preview = name === "power" ? powerPreview(body) : null;
+            const result = await client(args.flags).post(r.path, { body, dryRun, idempotencyKey: idem });
+            out(preview ? { ...result, preview } : result);
+            if (name === "power" && !dryRun)
+                await warnOnMismatch(args.flags, body, preview);
             return EXIT.ok;
         }
         case "update": {
@@ -337,13 +431,29 @@ async function run() {
                 assertJournalRules(body);
             // power is keyed by meterId/year/month, not by id: PUT /power edits the month.
             const target = r.id ? `${r.path}/${parseId(args.positional[2])}` : r.path;
-            out(await client(args.flags).put(target, { body, dryRun, idempotencyKey: idem }));
+            const preview = name === "power" ? powerPreview(body) : null;
+            const result = await client(args.flags).put(target, { body, dryRun, idempotencyKey: idem });
+            out(preview ? { ...result, preview } : result);
+            if (name === "power" && !dryRun)
+                await warnOnMismatch(args.flags, body, preview);
             return EXIT.ok;
         }
         case "delete": {
-            const name = args.positional[1];
-            if (!name)
+            const rawName = args.positional[1];
+            if (!rawName)
                 throw new UsageError(`name a resource: ${resourceNames().join(", ")}`);
+            if (rawName === "tariff" || rawName === "tariffs") {
+                const from = str(args.flags, "from") ?? args.positional[2];
+                if (!from || !/^\d{4}-\d{2}-\d{2}$/.test(from)) {
+                    throw new UsageError("delete tariff requires --from YYYY-MM-DD");
+                }
+                if (!args.flags.has("yes")) {
+                    throw new UsageError("delete requires --yes: delete only when the human explicitly asks");
+                }
+                out(await client(args.flags).del(`/tariffs/${from}`, { dryRun, idempotencyKey: idem }));
+                return EXIT.ok;
+            }
+            const name = rawName;
             const r = assertMethod(name, "DELETE");
             const id = parseId(args.positional[2]);
             if (!args.flags.has("yes")) {

@@ -5,7 +5,7 @@ description: >-
   transfers, swaps, fiat sales, electricity meter readings. Use when the human
   says they mined, sent to an exchange, sold, withdrew, or wants meter readings
   recorded. Exchange and service integrations live in integrations/ (section 8).
-api_version: "1.3.0"
+api_version: "1.4.0"
 repository: https://github.com/GRinvest/nalog-miner-skill
 ---
 
@@ -183,6 +183,31 @@ existing month instead of creating one. Existing attachments are kept unless the
 body carries a `files` array, so an edit without `files` never drops the display
 photo. Numbers are accepted for `meterStart`/`meterEnd`/`miningKwh` and are sent
 as strings (`nalog schema power` shows the field table).
+
+### "Set the electricity tariff grid"
+
+A grid is a set of steps sharing one effective date (`validFrom`). A month is
+priced by the grid effective at that month's end, so a new grid from January 1
+never recalculates December or earlier. A grid already used in a priced month
+cannot be edited or deleted — add a later-dated grid instead.
+
+```bash
+nalog tariffs                      # all grids; also caches them locally for --dry-run
+nalog tariffs --date 2027-01-01    # grid effective at that date
+nalog add tariff --from 2027-01-01 --file /tmp/grid.json
+nalog delete tariff --from 2027-01-01 --yes
+```
+
+Grid file: `{"validFrom":"2027-01-01","steps":[{"fromKwh":"0","toKwh":"3000","price":"4.5"},{"fromKwh":"3001","toKwh":null,"price":"5.2"}]}`.
+
+The month result (`nalog call GET /power/month --query year=2026 --query month=11`)
+carries `totalKwh`, `costRub`, `tariffValidFrom` and `byStep[]` — the tier
+breakdown is computed on the server, never by the client.
+
+`--dry-run` for `add/update power` stays offline: it prices the month from the
+cached grids and marks the result `"source":"local-cache"`. After a real save the
+CLI compares the server month cost and prints a `preview_mismatch` warning on
+stderr if the local preview differed.
 
 ### "Attach a receipt to a fiat withdrawal" / "Photo of the meter display"
 

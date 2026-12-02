@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Крипто Бухгалтерия — API для агентов",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "description": "API на повседневные действия майнера: сделки, монеты, кошельки, сервисы, показания электроэнергии. Отчёты и настройки делает человек в кабинете. Все правила те же, что у веб-формы: нельзя списать больше, чем есть; у добычи обязателен курс ЦБ; продажа за рубли требует фактически полученную сумму. Авторизация — только заголовком с ключом (cookie не используются). Ключ выдаётся в кабинете: Настройки → API. Лимит 120 запросов/мин на ключ. Повторяйте запись с тем же Idempotency-Key — дубль не создастся. Вложения (PDF, фото, видео; до 10 МБ, до 5 на запись) — только у показаний счётчика и продажи за рубли: это доказательство связи с реальным миром. Лог действий ведётся только у счётчиков."
   },
   "servers": [
@@ -656,6 +656,165 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PowerRow"
+            }
+          }
+        }
+      },
+      "TariffStepDraft": {
+        "type": "object",
+        "required": [
+          "fromKwh",
+          "price"
+        ],
+        "properties": {
+          "fromKwh": {
+            "type": "string",
+            "description": "Нижняя граница ступени, кВт·ч"
+          },
+          "toKwh": {
+            "type": "string",
+            "nullable": true,
+            "description": "Верхняя граница; пусто только у последней ступени"
+          },
+          "price": {
+            "type": "string",
+            "description": "₽ за кВт·ч"
+          }
+        }
+      },
+      "TariffGrid": {
+        "type": "object",
+        "properties": {
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "nextValidFrom": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TariffStepDraft"
+            }
+          }
+        }
+      },
+      "TariffGridList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TariffGrid"
+            }
+          }
+        }
+      },
+      "TariffDraft": {
+        "type": "object",
+        "required": [
+          "validFrom",
+          "steps"
+        ],
+        "properties": {
+          "validFrom": {
+            "type": "string",
+            "format": "date",
+            "description": "С какой даты действует сетка (может быть в прошлом)"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TariffStepDraft"
+            }
+          }
+        },
+        "example": {
+          "validFrom": "2027-01-01",
+          "steps": [
+            {
+              "fromKwh": "0",
+              "toKwh": "3000",
+              "price": "4.5"
+            },
+            {
+              "fromKwh": "3001",
+              "toKwh": null,
+              "price": "5.2"
+            }
+          ]
+        }
+      },
+      "TariffBand": {
+        "type": "object",
+        "properties": {
+          "fromKwh": {
+            "type": "string"
+          },
+          "toKwh": {
+            "type": "string",
+            "nullable": true
+          },
+          "price": {
+            "type": "string"
+          },
+          "kwh": {
+            "type": "string",
+            "description": "Сколько кВт·ч попало в ступень"
+          },
+          "costRub": {
+            "type": "string"
+          }
+        }
+      },
+      "PowerMonth": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer"
+          },
+          "month": {
+            "type": "integer"
+          },
+          "filled": {
+            "type": "boolean"
+          },
+          "meterCount": {
+            "type": "integer"
+          },
+          "totalKwh": {
+            "type": "string",
+            "nullable": true
+          },
+          "miningKwh": {
+            "type": "string",
+            "nullable": true
+          },
+          "householdKwh": {
+            "type": "string",
+            "nullable": true
+          },
+          "costRub": {
+            "type": "string",
+            "nullable": true
+          },
+          "deductionRub": {
+            "type": "string",
+            "nullable": true
+          },
+          "tariffValidFrom": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Сетка, по которой посчитан месяц"
+          },
+          "byStep": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TariffBand"
             }
           }
         }
@@ -3185,6 +3344,220 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tariffs": {
+      "get": {
+        "summary": "Тарифы: сетка ступеней на дату (без date — все сетки)",
+        "tags": [
+          "Электричество"
+        ],
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TariffGridList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Неверная дата",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Тарифы: задать сетку с даты (старые сетки сохраняются, прошлые месяцы не пересчитываются)",
+        "tags": [
+          "Электричество"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TariffDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Сетка уже использована в расчёте — добавьте сетку с более поздней датой",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tariffs/{validFrom}": {
+      "delete": {
+        "summary": "Тарифы: удалить сетку (нельзя, если она использована в расчёте)",
+        "tags": [
+          "Электричество"
+        ],
+        "parameters": [
+          {
+            "name": "validFrom",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Сетка использована в расчёте",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/power/month": {
+      "get": {
+        "summary": "Показания: итог месяца — расход, стоимость и разбивка по ступеням",
+        "tags": [
+          "Электричество"
+        ],
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "meterId",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PowerMonth"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Укажите year и month",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.8.0 — Effective-dated tariff grids
+
+Tariffs can now be set through the API and are versioned by an effective date.
+`GET /tariffs[?date]` returns the grid at a date or all grids; `POST /tariffs`
+creates a grid for a `validFrom`; `DELETE /tariffs/{validFrom}` removes an unused
+one. A month is priced by the grid effective at its end, so a new grid from
+January 1 never recalculates earlier months; a grid already used in a priced
+month cannot be edited or deleted. `GET /power/month` returns `totalKwh`,
+`costRub`, `tariffValidFrom` and the per-tier `byStep` breakdown computed on the
+server. CLI: `nalog tariffs [--date]` (also caches grids locally),
+`nalog add tariff --from DATE --file grid.json`, `nalog delete tariff --from DATE --yes`.
+`--dry-run` for power stays offline and prints a local-cache preview; after a real
+save a `preview_mismatch` warning is emitted if the server cost differs. API 1.4.0.
+
 ## 1.7.1 — `--help` works on write commands; executable bit for the shipped CLI
 
 `nalog update power --help` (and any write command) now prints help instead of failing
