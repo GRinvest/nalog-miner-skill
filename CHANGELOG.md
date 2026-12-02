@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.1 — `--help` works on write commands; executable bit for the shipped CLI
+
+`nalog update power --help` (and any write command) now prints help instead of failing
+with "request body required": `--help` is checked before the body is read.
+`dist/src/cli.js` and `scripts/install.sh` are tracked as executable (100755), and the
+build script applies `chmod +x` to the compiled CLI, so a fresh clone has a runnable
+binary and `chmod +x` no longer shows up as a mode change that blocks `git pull`.
+
 ## 1.7.0 — power edits keep attachments; deletion names the blocking row
 
 API 1.3.0 adds `PUT /power`. `nalog update power` edits an existing month instead

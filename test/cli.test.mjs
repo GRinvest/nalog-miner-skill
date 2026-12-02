@@ -87,6 +87,14 @@ test("update power sends PUT /power without id and stringifies numbers", () => {
   assert.equal(body.body.miningKwh, "480");
 });
 
+test("--help on a write command prints help instead of requiring a body", () => {
+  const r = run(["update", "power", "--help"]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stderr, "");
+  assert.match(r.stdout, /Exit codes/);
+  assert.match(r.stdout, /nalog update power/);
+});
+
 test("schema power lists fields and the attachments-preserved rule", () => {
   const r = run(["schema", "power"]);
   assert.equal(r.status, 0);

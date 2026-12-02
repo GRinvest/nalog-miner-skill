@@ -204,6 +204,12 @@ Resources: ${resourceNames().join(", ")}
 async function run() {
     const args = parseArgs(process.argv.slice(2));
     const cmd = args.positional[0] ?? "help";
+    // --help wins over body validation: `nalog update power --help` must print help,
+    // not "request body required". Checked before the switch and before any stdin read.
+    if (args.flags.has("help")) {
+        process.stdout.write(HELP);
+        return EXIT.ok;
+    }
     const dryRun = args.flags.has("dry-run");
     const idem = str(args.flags, "idem");
     switch (cmd) {
