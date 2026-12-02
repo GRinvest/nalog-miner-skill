@@ -6,8 +6,9 @@
  * stderr: JSON {error:{message,status,exit}}.
  * Exit code: 0 success · 2 data/rule · 3 key · 4 rate limit · 5 outcome unknown · 6 usage error.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   KEY_PREFIX,
   baseUrl,
@@ -245,7 +246,8 @@ Ankr RPC (chain, read-only; details: integrations/ankr/README.md):
 Other:
   nalog call GET /journal --query limit=5
   nalog add journal --json '...' --dry-run
-  nalog keys [--check] | nalog skill check [--dir PATH] | version | help
+  nalog schema journal                # field / type / required by operation type
+  nalog keys [--check] | nalog skill check --dir PATH | nalog skill install --workspace PATH | version | help
 
 Flags: --json --file --query k=v --limit --offset --idem KEY --dry-run --base-url URL --yes
 Exit codes: 0 success · 2 data/rule · 3 key · 4 rate limit · 5 outcome unknown (nalog retry) · 6 usage error
@@ -331,6 +333,7 @@ async function run(): Promise<number> {
         api: { skill: skillVersion, server: serverVersion, match: serverVersion === skillVersion },
         me,
         periods,
+        integrations: integrationStatus(),
         warnings,
       });
       return serverVersion && serverVersion !== skillVersion ? EXIT.data : EXIT.ok;
@@ -506,11 +509,14 @@ async function run(): Promise<number> {
     }
 
     case "skill": {
-      if (args.positional[1] !== "check") {
-        throw new UsageError("use: nalog skill check [--dir PATH]");
-      }
-      return await runSkillCheck(args);
+      const sub = args.positional[1];
+      if (sub === "check") return await runSkillCheck(args);
+      if (sub === "install") return await runSkillInstall(args);
+      throw new UsageError("use: nalog skill check --dir PATH | nalog skill install --workspace PATH");
     }
+
+    case "schema":
+      return await runSchema(args);
 
     case "bybit":
       return runBybit(args);
@@ -561,6 +567,78 @@ async function runSkillCheck(args: Args): Promise<number> {
   }
   out({ ok: problems.length === 0, dir, skillApi, cliApi, serverApi, problems });
   return problems.length === 0 ? EXIT.ok : EXIT.data;
+}
+
+const JOURNAL_FIELDS: Array<{ field: string; type: string; required: string[]; note?: string }> = [
+  { field: "opDate", type: "YYYY-MM-DD", required: ["mining", "swap", "transfer", "fiat"] },
+  { field: "type", type: "mining|swap|transfer|fiat", required: ["mining", "swap", "transfer", "fiat"] },
+  { field: "assetId", type: "int", required: ["mining", "swap", "transfer", "fiat"] },
+  { field: "quantity", type: "decimal > 0", required: ["mining", "swap", "transfer", "fiat"] },
+  { field: "txid", type: "string", required: ["mining", "transfer"], note: "swap from a wallet also requires it" },
+  { field: "comment", type: "string", required: [] },
+  { field: "rateUsdt", type: "decimal > 0", required: ["mining"] },
+  { field: "rateCbr", type: "decimal > 0", required: ["mining"], note: "nalog cbr-rate YYYY-MM-DD" },
+  { field: "fromPoolId", type: "int", required: ["mining"] },
+  { field: "toServiceId", type: "int", required: ["mining", "transfer"] },
+  { field: "toWalletId", type: "int", required: ["mining", "transfer"], note: "id from `nalog list wallets`, not from balances" },
+  { field: "toAssetId", type: "int", required: ["swap"], note: "must differ from assetId" },
+  { field: "toQuantity", type: "decimal > 0", required: ["swap"] },
+  { field: "fromServiceId", type: "int", required: ["swap", "transfer", "fiat"] },
+  { field: "fromWalletId", type: "int", required: [], note: "swap from a wallet: wallet id plus txid" },
+  { field: "rubReceived", type: "decimal > 0", required: ["fiat"] },
+  { field: "toBankId", type: "int", required: ["fiat"], note: "id from `nalog list banks`" },
+];
+
+async function runSchema(args: Args): Promise<number> {
+  const resource = args.positional[1] ?? "";
+  if (resource !== "journal") {
+    throw new UsageError("use: nalog schema journal (journal is the only resource with local rules)");
+  }
+  out({
+    resource: "journal",
+    fields: JOURNAL_FIELDS,
+    hint: "same rules as the local dry-run; the server can still reject catalog mismatches with exit 2",
+  });
+  return EXIT.ok;
+}
+
+async function runSkillInstall(args: Args): Promise<number> {
+  const ws = str(args.flags, "workspace");
+  if (!ws) throw new UsageError("use: nalog skill install --workspace <agent workspace path>");
+  if (!existsSync(ws)) throw new UsageError(`workspace not found: ${ws}`);
+  const root = fileURLToPath(new URL("../../", import.meta.url));
+  const dest = join(ws, "skills", "nalog-miner-skill");
+  mkdirSync(dest, { recursive: true });
+  const copied: string[] = [];
+  for (const item of ["SKILL.md", "integrations", "api", "install", "README.md", "CHANGELOG.md"]) {
+    const src = join(root, item);
+    if (!existsSync(src)) continue;
+    cpSync(src, join(dest, item), { recursive: true });
+    copied.push(item);
+  }
+  out({
+    ok: true,
+    dest,
+    copied,
+    next: [
+      `nalog skill check --dir ${dest}`,
+      "openclaw skills list --json --agent <id>  # confirm nalog-miner-skill is listed",
+      "start a new session or turn: the current session does not reload the skill registry",
+    ],
+  });
+  return EXIT.ok;
+}
+
+function integrationStatus(): { configured: string[]; hint: string } {
+  const configured = listConfiguredServices()
+    .map((s) => s.service)
+    .filter((s) => s !== "nalog");
+  return {
+    configured,
+    hint: configured.length
+      ? "run `nalog keys --check` to verify exchange and blockchain keys"
+      : "no exchange or blockchain keys configured; `nalog keys` lists services",
+  };
 }
 
 async function checkServiceKeys(args: Args): Promise<unknown[]> {

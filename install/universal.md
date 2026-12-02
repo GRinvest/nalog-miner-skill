@@ -1,22 +1,21 @@
 # Universal install (any harness)
 
-Node >= 20 is required. Everything else is three steps.
+Node >= 20 is required. `dist/` is committed — no build, no TypeScript.
 
 ## 1. CLI
 
+Do not use `npm i -g github:...`: npm 11 exits 0 but leaves a dangling binary (verified).
+
 ```bash
-npm i -g github:GRinvest/nalog-miner-skill    # dist/ is in the repo; no TypeScript needed
+git clone --depth 1 https://github.com/GRinvest/nalog-miner-skill.git /opt/nalog-miner-skill
+chmod +x /opt/nalog-miner-skill/dist/src/cli.js
+ln -sf /opt/nalog-miner-skill/dist/src/cli.js /usr/local/bin/nalog
 nalog version
+readlink -f "$(command -v nalog)"     # must print an existing dist/src/cli.js
 ```
 
-If that fails, clone and use the committed build. Do not rebuild unless you change sources:
-
-```bash
-git clone https://github.com/GRinvest/nalog-miner-skill.git
-cd nalog-miner-skill
-chmod +x dist/src/cli.js
-node dist/src/cli.js version
-```
+Network/DNS error on clone: retry once. A dangling `/usr/bin/nalog` can shadow the
+install — check `which -a nalog` and remove dangling entries.
 
 ## 2. Key
 
@@ -25,6 +24,7 @@ The human creates the key in the cabinet: Settings → API (`cb_live_…`).
 ```bash
 printf '%s' "$KEY" | nalog key set     # ~/.config/nalog/keys.json (nalog section), mode 600
 nalog doctor
+nalog keys --check
 ```
 
 Do not put the key in the repository, command arguments, or logs.
@@ -32,7 +32,9 @@ Alternative to the file: the `NALOG_API_KEY` variable.
 
 ## 3. Skill in the agent context
 
-Give the agent `SKILL.md` by whatever method the harness supports:
+Give the agent the whole tree — `SKILL.md` links to `integrations/` and `api/openapi.json`
+beside it. `nalog skill install --workspace <path>` copies it for workspace harnesses.
+Otherwise point the harness at the skill directory:
 
 - a skills directory (`skills/<name>/SKILL.md`);
 - a project instruction file (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`) — a link to the skill;
@@ -52,6 +54,6 @@ in the environment where the agent runs commands.
 ## Update
 
 ```bash
-npm i -g github:GRinvest/nalog-miner-skill
+git -C /opt/nalog-miner-skill pull --ff-only
 nalog doctor        # reports if the skill is behind the API version
 ```

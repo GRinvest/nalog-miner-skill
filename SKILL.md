@@ -17,24 +17,39 @@ are already implemented. A custom wrapper risks recording the same deal twice.
 
 ## 1. Install (once)
 
+Do not install from git through npm: npm 11 exits 0 and prints "added 1 package", but
+leaves a dangling binary (verified). Use the clone — `dist/` is committed, so no build
+is needed:
+
 ```bash
-npm i -g github:GRinvest/nalog-miner-skill    # Node >= 20, build runs automatically
+curl -fsSL https://raw.githubusercontent.com/GRinvest/nalog-miner-skill/main/scripts/install.sh | bash
+```
+
+or manually:
+
+```bash
+git clone --depth 1 https://github.com/GRinvest/nalog-miner-skill.git /opt/nalog-miner-skill
+chmod +x /opt/nalog-miner-skill/dist/src/cli.js
+ln -sf /opt/nalog-miner-skill/dist/src/cli.js /usr/local/bin/nalog
 nalog version                                # {"package":"<package.json>","api":"1.2.0"}
 ```
+
+Verify before anything else: `readlink -f "$(command -v nalog)"` must print an existing
+`dist/src/cli.js`. If `nalog: not found`, the install failed — repeat the steps above,
+do not continue. A dangling `/usr/bin/nalog` can shadow the working binary; find it
+with `which -a nalog` and remove it. A network/DNS error on clone is transient (retry
+once); a build or symlink error is not.
 
 The printed package number is `package.json`. A newer number is not a stale install.
 `doctor` compares the API contract (`api`), not the package number. If `doctor` says
 the API does not match, update the repository. Do not "upgrade" only because the
 package number differs from an example.
 
-Without a global install, or if `prepare` fails because `tsc` on PATH is broken:
+`nalog schema journal` prints the journal fields with required-by-type, matching the
+local dry-run checks.
 
-```bash
-git clone git@github.com:GRinvest/nalog-miner-skill.git && cd nalog-miner-skill
-npm install --ignore-scripts
-node node_modules/typescript/bin/tsc -p tsconfig.json
-node dist/src/cli.js doctor                 # every other command the same way
-```
+In a workspace harness (OpenClaw and similar), `nalog skill install --workspace <path>`
+copies this tree into `<path>/skills/nalog-miner-skill` and prints the check commands.
 
 ## 2. Key and readiness
 
@@ -107,6 +122,9 @@ nalog add journal --json '{
   "txid":"<payout txid>"
 }'
 ```
+
+`toWalletId` comes from `nalog list wallets` (the wallet of that service and asset) —
+never from `nalog balances`, where `walletId` can be `null` for an exchange.
 
 `rateUsdt` is the coin price in USDT on the mining date: ask the human or take it from their words.
 If the coin/pool/wallet is missing from the catalog, create it: `nalog add assets --json '{"ticker":"PEARL","fullName":"Pearl","network":"Mainnet"}'`.

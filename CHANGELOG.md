@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.6.5 — install without npm
+
+`npm i -g github:...` is documented as broken: npm 11 exits 0 and prints
+"added 1 package", but leaves a dangling symlink into a temporary clone that npm
+deletes immediately (verified 2026-12-02). `scripts/install.sh` clones the repository,
+uses the committed `dist/`, removes dangling `nalog` entries that shadow the install
+via PATH order, and prints `nalog version`.
+
+Docs (`install/openclaw.md`, `install/claude-code.md`, `install/universal.md`,
+`SKILL.md`) rewritten around the clone path: mandatory `nalog version` plus
+`readlink -f "$(command -v nalog)"` verification, PATH-trap cleanup, one retry for a
+transient DNS error on clone, canonical `<workspace>/skills/nalog-miner-skill`
+location, and the note that a running session does not reload the skill registry.
+
+New commands: `nalog skill install --workspace PATH` copies the skill tree and prints
+the checks; `nalog schema journal` prints field / type / required-by-operation-type
+matching the local dry-run rules. `doctor` now reports configured exchange and
+blockchain integrations and points at `nalog keys --check`. +2 tests.
+
 ## 1.6.4 — global install does not need TypeScript
 
 `npm i -g github:…` does not install devDependencies, so `prepare` could not find
