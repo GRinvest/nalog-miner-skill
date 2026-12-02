@@ -81,7 +81,7 @@ Verified by live API calls, not from docs:
 
 1. **Amounts and quantities are strings**: `"32.5"`, not `32.5`. Money is rubles. The CLI rejects a number before sending.
 2. **Dates** — `YYYY-MM-DD`.
-3. **A wallet is always required**, including an exchange, and it must belong to the chosen service and asset. Otherwise `422` (wallet must belong to the selected service and asset). See `nalog list services` and `nalog list wallets`.
+3. **A journal row needs a wallet id**, including an exchange. Take it from `nalog list wallets` for that service and asset. `nalog balances` may show `walletId: null` for an exchange balance — that is the balance view, not the id to write. A wallet that does not belong to the service and asset is `422`.
 4. **`txid` is required** for `mining` and `transfer`, and for `swap` when sending from a wallet. For mining it is the payout txid — it goes into the tax report. Without it the server rejects the row.
 5. **Mining**: both rates are required — `rateUsdt` (coin price in USDT on the date) and `rateCbr` (CBR USD/RUB rate). Take the CBR rate **only from the server**: `nalog cbr-rate YYYY-MM-DD`. Do not call cbr.ru and do not invent a rate.
 6. **Fiat sale** (`type: "fiat"`): `rubReceived` is required — how many rubles **actually** arrived on the card — and `toBankId` from `nalog list banks`. Rates are not needed; the server computes cost basis.
@@ -197,7 +197,8 @@ nalog attachment-delete --id 7 --yes
 nalog pending | nalog retry             # unfinished request and its safe retry
 nalog call GET /journal --query limit=5 # any contract path when no command fits
 nalog add journal --json '{…}' --dry-run
-nalog keys | version | help
+nalog update journal 42 --json '{…}' --dry-run
+nalog keys [--check] | nalog skill check [--dir PATH] | version | help
 ```
 
 Flags: `--json` `--file` `--query k=v` `--limit` `--offset` `--idem KEY` `--dry-run` `--base-url URL` `--yes`.
@@ -206,10 +207,11 @@ Attachments: `--journal ID` `--meter ID` `--year Y` `--month M` `--out PATH` `--
 `Idempotency-Key` is generated automatically for every write. Pass `--idem` only
 when you intentionally repeat the same request.
 
-`--dry-run` does not call the network, but it does reject a journal body the server
-would reject for missing fields (exit 6): mining needs `txid`, `rateUsdt`, `rateCbr`,
-pool and destination; transfer needs `txid`; fiat needs `rubReceived` and a bank.
-Catalog checks (wallet belongs to the service) still happen only on a real write (exit 2).
+`--dry-run` works on `add` and `update`. It does not call the network, but it does
+reject a journal body the server would reject for missing fields (exit 6): mining needs
+`txid`, `rateUsdt`, `rateCbr`, pool and destination; transfer needs `txid`; fiat needs
+`rubReceived` and a bank. Catalog checks (wallet belongs to the service) still happen
+only on a real write (exit 2).
 
 ## 7. When something does not add up
 

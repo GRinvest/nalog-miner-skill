@@ -6,8 +6,8 @@
  * stderr: JSON {error:{message,status,exit}}.
  * Exit code: 0 success · 2 data/rule · 3 key · 4 rate limit · 5 outcome unknown · 6 usage error.
  */
-import { readFileSync, writeFileSync } from "node:fs";
-import { basename } from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import {
   KEY_PREFIX,
   baseUrl,
@@ -245,7 +245,7 @@ Ankr RPC (chain, read-only; details: integrations/ankr/README.md):
 Other:
   nalog call GET /journal --query limit=5
   nalog add journal --json '...' --dry-run
-  nalog keys | version | help
+  nalog keys [--check] | nalog skill check [--dir PATH] | version | help
 
 Flags: --json --file --query k=v --limit --offset --idem KEY --dry-run --base-url URL --yes
 Exit codes: 0 success · 2 data/rule · 3 key · 4 rate limit · 5 outcome unknown (nalog retry) · 6 usage error
@@ -496,8 +496,20 @@ async function run(): Promise<number> {
     }
 
     case "keys": {
-      out({ file: keysFilePath(), services: listConfiguredServices() });
+      const services = listConfiguredServices();
+      if (!args.flags.has("check")) {
+        out({ file: keysFilePath(), services });
+        return EXIT.ok;
+      }
+      out({ file: keysFilePath(), services, checks: await checkServiceKeys(args) });
       return EXIT.ok;
+    }
+
+    case "skill": {
+      if (args.positional[1] !== "check") {
+        throw new UsageError("use: nalog skill check [--dir PATH]");
+      }
+      return await runSkillCheck(args);
     }
 
     case "bybit":
@@ -512,6 +524,86 @@ async function run(): Promise<number> {
     default:
       throw new UsageError(`unknown command "${cmd}". Run: nalog help`);
   }
+}
+
+async function runSkillCheck(args: Args): Promise<number> {
+  const dir = str(args.flags, "dir") ?? process.cwd();
+  const skillPath = join(dir, "SKILL.md");
+  const problems: string[] = [];
+  if (!existsSync(skillPath)) problems.push(`SKILL.md missing in ${dir}`);
+  if (!existsSync(join(dir, "api", "openapi.json"))) problems.push("api/openapi.json missing next to SKILL.md");
+  if (!existsSync(join(dir, "integrations"))) problems.push("integrations/ missing next to SKILL.md");
+  let skillApi: string | null = null;
+  if (existsSync(skillPath)) {
+    const text = readFileSync(skillPath, "utf8");
+    const match = text.match(/^api_version:\s*"([^"]+)"/m);
+    skillApi = match?.[1] ?? null;
+    if (!skillApi) problems.push("SKILL.md has no api_version");
+  }
+  const cliApi = apiVersion();
+  if (skillApi && skillApi !== cliApi) {
+    problems.push(`SKILL.md api_version ${skillApi} != CLI contract ${cliApi}`);
+  }
+  let serverApi: string | null = null;
+  const key = resolveKey();
+  if (key.key) {
+    try {
+      const base = baseUrl(str(args.flags, "base-url"));
+      const res = await fetch(`${base}/openapi.json`, { signal: AbortSignal.timeout(15_000) });
+      const body = (await res.json()) as { info?: { version?: string } };
+      serverApi = body.info?.version ?? null;
+      if (serverApi && skillApi && serverApi !== skillApi) {
+        problems.push(`server API ${serverApi} != SKILL.md ${skillApi}`);
+      }
+    } catch (e) {
+      problems.push(`server openapi.json unreachable: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  out({ ok: problems.length === 0, dir, skillApi, cliApi, serverApi, problems });
+  return problems.length === 0 ? EXIT.ok : EXIT.data;
+}
+
+async function checkServiceKeys(args: Args): Promise<unknown[]> {
+  const checks: unknown[] = [];
+  const opts = { baseUrl: str(args.flags, "base-url") };
+  const nalog = resolveKey();
+  if (nalog.key) {
+    try {
+      await createClient({ key: nalog.key, baseUrl: baseUrl(opts.baseUrl) }).get("/me");
+      checks.push({ service: "nalog", ok: true });
+    } catch (e) {
+      checks.push({ service: "nalog", ok: false, reason: e instanceof Error ? e.message : String(e) });
+    }
+  }
+  const bybit = resolveBybitCreds();
+  if (bybit.creds) {
+    try {
+      const info = await bybitGet<KeyInfoResult>("/v5/user/query-api", {}, bybit.creds, opts);
+      assertReadOnly(info);
+      checks.push({ service: "bybit", ok: true, readOnly: true });
+    } catch (e) {
+      checks.push({ service: "bybit", ok: false, readOnly: false, reason: e instanceof Error ? e.message : String(e) });
+    }
+  }
+  const safetrade = resolveSafetradeCreds();
+  if (safetrade.creds) {
+    try {
+      await safetradeGet("/trade/account/members/me", {}, safetrade.creds, opts);
+      checks.push({ service: "safetrade", ok: true, note: "reachable; SafeTrade has no permissions endpoint" });
+    } catch (e) {
+      checks.push({ service: "safetrade", ok: false, reason: e instanceof Error ? e.message : String(e) });
+    }
+  }
+  const ankr = resolveAnkrKey();
+  if (ankr.key) {
+    try {
+      await ankrCall("eth_chainId", [], ankr.key, { chain: "bsc" });
+      checks.push({ service: "ankr", ok: true });
+    } catch (e) {
+      checks.push({ service: "ankr", ok: false, reason: e instanceof Error ? e.message : String(e) });
+    }
+  }
+  return checks;
 }
 
 function clampInt(v: string, min: number, max: number): number {

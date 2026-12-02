@@ -1,6 +1,6 @@
 {
   "name": "nalog-miner-skill",
-  "version": "1.6.3",
+  "version": "1.6.4",
   "description": "Agent skill and CLI for Crypto Accounting (nalogminer.ru): mining, transfers, swaps, fiat sales, meter readings.",
   "license": "MIT",
   "type": "module",
@@ -22,7 +22,7 @@
   ],
   "scripts": {
     "build": "node node_modules/typescript/bin/tsc -p tsconfig.json",
-    "prepare": "npm run build",
+    "prepare": "node scripts/prepare.mjs",
     "typecheck": "node node_modules/typescript/bin/tsc -p tsconfig.json --noEmit",
     "gen:types": "openapi-typescript api/openapi.json -o src/api-types.ts",
     "test": "npm run build && node --test test/*.test.mjs integrations/*/*.test.mjs",

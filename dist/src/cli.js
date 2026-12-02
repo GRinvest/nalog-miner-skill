@@ -1,0 +1,881 @@
+#!/usr/bin/env node
+/**
+ * nalog — the only way an agent talks to the accounting app.
+ *
+ * stdout: JSON (success is the server response; dry-run is what would have been sent).
+ * stderr: JSON {error:{message,status,exit}}.
+ * Exit code: 0 success · 2 data/rule · 3 key · 4 rate limit · 5 outcome unknown · 6 usage error.
+ */
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import { KEY_PREFIX, baseUrl, keysFilePath, listConfiguredServices, readPending, resolveAnkrKey, resolveBybitCreds, resolveKey, resolveSafetradeCreds, saveAnkrKey, saveBybitCreds, saveKey, saveSafetradeCreds, } from "./config.js";
+import { ASSET_WINDOW_MS, TRADE_WINDOW_MS, assertCategory, assertReadOnly, assertWithdrawType, bybitGet, chunkWindows, fetchAllRows, parseDate, preflightReadOnly, } from "../integrations/bybit/bybit.js";
+import { assertSide, assertWithdrawType as assertSafetradeType, fetchAllPages, safetradeGet, timeRange, } from "../integrations/safetrade/safetrade.js";
+import { ankrCall, assertAddress, extractAnkrKey, getBalance, getTransfers, hexToBigInt, DEFAULT_CHAIN, } from "../integrations/ankr/ankr.js";
+import { apiVersion, assertJournalRules, assertMethod, parseId, resourceNames, validateDraft, } from "./contract.js";
+import { createClient } from "./client.js";
+import { ApiError, EXIT, UnknownOutcomeError, UsageError } from "./errors.js";
+function parseArgs(argv) {
+    const positional = [];
+    const flags = new Map();
+    const query = {};
+    for (let i = 0; i < argv.length; i++) {
+        const a = argv[i];
+        if (a === undefined)
+            continue;
+        if (a.startsWith("--")) {
+            const name = a.slice(2);
+            const next = argv[i + 1];
+            const value = next !== undefined && !next.startsWith("--") ? next : true;
+            if (value !== true)
+                i++;
+            if (name === "query" && typeof value === "string") {
+                const eq = value.indexOf("=");
+                if (eq < 1)
+                    throw new UsageError(`--query expects key=value, got: ${value}`);
+                query[value.slice(0, eq)] = value.slice(eq + 1);
+            }
+            else {
+                flags.set(name, value);
+            }
+        }
+        else {
+            positional.push(a);
+        }
+    }
+    return { positional, flags, query };
+}
+function str(flags, name) {
+    const v = flags.get(name);
+    return typeof v === "string" ? v : undefined;
+}
+function parseJson(text) {
+    try {
+        return JSON.parse(text);
+    }
+    catch (e) {
+        throw new UsageError(`invalid JSON: ${e instanceof Error ? e.message : String(e)}`);
+    }
+}
+async function readStdin() {
+    if (process.stdin.isTTY)
+        return "";
+    const chunks = [];
+    for await (const chunk of process.stdin)
+        chunks.push(Buffer.from(chunk));
+    return Buffer.concat(chunks).toString("utf8");
+}
+async function readBody(flags) {
+    const inline = str(flags, "json");
+    if (inline !== undefined)
+        return parseJson(inline);
+    const file = str(flags, "file");
+    if (file !== undefined)
+        return parseJson(readFileSync(file, "utf8"));
+    const piped = await readStdin();
+    if (!piped.trim()) {
+        throw new UsageError("request body required: --json '<json>' | --file path | JSON on stdin");
+    }
+    return parseJson(piped);
+}
+function out(value) {
+    process.stdout.write(`${JSON.stringify(value, null, 2)}\n`);
+}
+function client(flags) {
+    const info = resolveKey();
+    if (!info.key) {
+        throw new ApiError(401, `key not found. Create it in the cabinet (Settings → API) and store it: printf '%s' "$KEY" | nalog key set` +
+            ` (file ${keysFilePath()}, nalog section, mode 600). Or set NALOG_API_KEY.`, EXIT.auth);
+    }
+    return createClient({ key: info.key, baseUrl: baseUrl(str(flags, "base-url")) });
+}
+function listQuery(args) {
+    const q = { ...args.query };
+    const limit = str(args.flags, "limit");
+    const offset = str(args.flags, "offset");
+    if (limit !== undefined)
+        q.limit = limit;
+    if (offset !== undefined)
+        q.offset = offset;
+    return q;
+}
+const ATTACHMENT_MIME = {
+    ".pdf": "application/pdf",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+    ".mp4": "video/mp4",
+    ".webm": "video/webm",
+};
+function mimeOf(path) {
+    const dot = path.lastIndexOf(".");
+    const ext = dot >= 0 ? path.slice(dot).toLowerCase() : "";
+    const mime = ATTACHMENT_MIME[ext];
+    if (!mime)
+        throw new UsageError(`unknown extension "${ext}": allowed pdf, png, jpg, jpeg, webp, gif, mp4, webm`);
+    return mime;
+}
+/** Attachment target: a journal row (the server allows fiat only) or a meter reading. */
+function attachmentTarget(flags) {
+    const journal = str(flags, "journal");
+    const meter = str(flags, "meter");
+    if (journal !== undefined && meter !== undefined)
+        throw new UsageError("choose one: --journal ID or --meter ID");
+    if (journal !== undefined)
+        return { path: `/journal/${parseId(journal)}/attachments` };
+    if (meter !== undefined) {
+        const year = str(flags, "year");
+        const month = str(flags, "month");
+        if (year === undefined || month === undefined)
+            throw new UsageError("--meter requires --year and --month");
+        return { path: `/meters/${parseId(meter)}/attachments`, query: { year, month } };
+    }
+    throw new UsageError("need --journal ID or --meter ID --year Y --month M");
+}
+const HELP = `nalog — mining accounting for Crypto Accounting (https://nalogminer.ru)
+
+First run:
+  printf '%s' "$KEY" | nalog key set     # key in ~/.config/nalog/keys.json (nalog section, mode 600), not in the repo
+  nalog doctor                          # key, API version, subscription, closed-period boundary
+  nalog keys                            # which services are configured (no key values)
+
+Read:
+  nalog me | balances | periods
+  nalog cbr-rate 2026-12-01
+  nalog list journal --query type=mining --query year=2026 --limit 50
+  nalog list assets|pools|services|wallets|banks|meters|power
+  nalog get journal 42
+
+Write (Idempotency-Key is generated automatically):
+  nalog add journal --json '{"opDate":"2026-12-01","type":"mining",...}'
+  echo '{"ticker":"PEARL","fullName":"Pearl","network":"PEARL"}' | nalog add assets
+  nalog update journal 42 --file draft.json
+  nalog delete journal 42 --yes         # only when the human explicitly asks
+  nalog archive 3 | nalog restore 3     # meter
+
+Attachments (meter readings and fiat withdrawals only; PDF/photo/video up to 10 MB, 5 per record):
+  nalog attach --journal 42 --file receipt.pdf
+  nalog attach --meter 3 --year 2026 --month 12 --file display.png
+  nalog attachments --journal 42
+  nalog attachment-file --id 7 --out receipt.pdf
+  nalog attachment-delete --id 7 --yes
+
+Failure and retry:
+  nalog pending                         # unfinished request, if any
+  nalog retry                           # retry with the SAME key: no duplicate row
+
+Bybit (read-only, key must be strictly read-only; details: integrations/bybit/README.md):
+  echo '{"apiKey":"…","apiSecret":"…"}' | nalog bybit key set
+  nalog bybit doctor
+  nalog bybit trades --category spot --from 2026-11-01 --to 2026-11-30
+  nalog bybit deposits --coin USDT --from 2026-11-01 --to 2026-11-30
+  nalog bybit withdrawals --withdraw-type 2 --from 2026-11-01 --to 2026-11-30
+
+SafeTrade (read-only; details: integrations/safetrade/README.md):
+  echo '{"apiKey":"…","apiSecret":"…"}' | nalog safetrade key set
+  nalog safetrade doctor
+  nalog safetrade trades --market btcusdt --from 2026-11-01 --to 2026-11-30
+  nalog safetrade deposits --coin usdt --from 2026-11-01 --to 2026-11-30
+  nalog safetrade withdrawals --type onchain --from 2026-11-01 --to 2026-11-30
+
+Ankr RPC (chain, read-only; details: integrations/ankr/README.md):
+  echo '{"apiKey":"…"}' | nalog ankr key set
+  nalog ankr doctor
+  nalog ankr balance --address 0x… [--token 0x… | --native] [--chain bsc]
+  nalog ankr transfers --address 0x… [--direction in|out|all] [--blocks N | --from-block N --to-block N]
+
+Other:
+  nalog call GET /journal --query limit=5
+  nalog add journal --json '...' --dry-run
+  nalog keys [--check] | nalog skill check [--dir PATH] | version | help
+
+Flags: --json --file --query k=v --limit --offset --idem KEY --dry-run --base-url URL --yes
+Exit codes: 0 success · 2 data/rule · 3 key · 4 rate limit · 5 outcome unknown (nalog retry) · 6 usage error
+Resources: ${resourceNames().join(", ")}
+`;
+async function run() {
+    const args = parseArgs(process.argv.slice(2));
+    const cmd = args.positional[0] ?? "help";
+    const dryRun = args.flags.has("dry-run");
+    const idem = str(args.flags, "idem");
+    switch (cmd) {
+        case "help":
+        case "--help":
+        case "-h": {
+            process.stdout.write(HELP);
+            return EXIT.ok;
+        }
+        case "version": {
+            const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
+            out({ package: pkg.version ?? null, api: apiVersion() });
+            return EXIT.ok;
+        }
+        case "key": {
+            const sub = args.positional[1];
+            if (sub !== "set")
+                throw new UsageError("use: printf '%s' \"$KEY\" | nalog key set");
+            const raw = (await readStdin()).trim();
+            if (!raw)
+                throw new UsageError("pass the key on stdin: printf '%s' \"$KEY\" | nalog key set");
+            if (!raw.startsWith(KEY_PREFIX)) {
+                throw new UsageError(`key must start with ${KEY_PREFIX} — take it from the cabinet, do not invent one`);
+            }
+            const path = saveKey(raw);
+            out({ ok: true, path, mode: "600" });
+            return EXIT.ok;
+        }
+        case "doctor": {
+            const info = resolveKey();
+            if (!info.key) {
+                throw new ApiError(401, `key not found: printf '%s' "$KEY" | nalog key set (file ${keysFilePath()})`, EXIT.auth);
+            }
+            const base = baseUrl(str(args.flags, "base-url"));
+            const api = createClient({ key: info.key, baseUrl: base });
+            let serverVersion = null;
+            try {
+                const res = await fetch(`${base}/openapi.json`, { signal: AbortSignal.timeout(15_000) });
+                const body = (await res.json());
+                serverVersion = body.info?.version ?? null;
+            }
+            catch {
+                serverVersion = null;
+            }
+            const me = await api.get("/me");
+            const periods = await api.get("/periods");
+            const skillVersion = apiVersion();
+            const warnings = [];
+            if (info.source === "file" && info.mode && info.mode !== "600") {
+                warnings.push(`mode of ${info.path}: ${info.mode}, need 600`);
+            }
+            if (!serverVersion) {
+                warnings.push("could not read /openapi.json — server version unknown");
+            }
+            else if (serverVersion !== skillVersion) {
+                warnings.push(`server API is ${serverVersion}, skill knows ${skillVersion} — update the skill from the repository`);
+            }
+            out({
+                ok: warnings.length === 0,
+                key: {
+                    source: info.source,
+                    path: info.path,
+                    mode: info.mode,
+                    prefix: `${info.key.slice(0, 12)}…`,
+                },
+                api: { skill: skillVersion, server: serverVersion, match: serverVersion === skillVersion },
+                me,
+                periods,
+                warnings,
+            });
+            return serverVersion && serverVersion !== skillVersion ? EXIT.data : EXIT.ok;
+        }
+        case "me":
+        case "balances":
+        case "periods": {
+            out(await client(args.flags).get(`/${cmd}`, { query: listQuery(args) }));
+            return EXIT.ok;
+        }
+        case "cbr-rate": {
+            const date = args.positional[1];
+            if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+                throw new UsageError("date must be YYYY-MM-DD: nalog cbr-rate 2026-12-01");
+            }
+            out(await client(args.flags).get("/cbr-rate", { query: { date } }));
+            return EXIT.ok;
+        }
+        case "list": {
+            const name = args.positional[1];
+            if (!name)
+                throw new UsageError(`name a resource: ${resourceNames().join(", ")}`);
+            const r = assertMethod(name, "GET");
+            out(await client(args.flags).get(r.path, { query: listQuery(args) }));
+            return EXIT.ok;
+        }
+        case "get": {
+            const name = args.positional[1];
+            if (!name)
+                throw new UsageError(`name a resource: ${resourceNames().join(", ")}`);
+            const r = assertMethod(name, "GET");
+            if (!r.id)
+                throw new UsageError(`resource "${name}" has no get-by-id — use nalog list ${name}`);
+            const id = parseId(args.positional[2]);
+            out(await client(args.flags).get(`${r.path}/${id}`));
+            return EXIT.ok;
+        }
+        case "add": {
+            const name = args.positional[1];
+            if (!name)
+                throw new UsageError(`name a resource: ${resourceNames().join(", ")}`);
+            const r = assertMethod(name, "POST");
+            const body = validateDraft(name, await readBody(args.flags));
+            if (name === "journal")
+                assertJournalRules(body);
+            out(await client(args.flags).post(r.path, { body, dryRun, idempotencyKey: idem }));
+            return EXIT.ok;
+        }
+        case "update": {
+            const name = args.positional[1];
+            if (!name)
+                throw new UsageError(`name a resource: ${resourceNames().join(", ")}`);
+            const r = assertMethod(name, "PUT");
+            const id = parseId(args.positional[2]);
+            const body = validateDraft(name, await readBody(args.flags));
+            if (name === "journal")
+                assertJournalRules(body);
+            out(await client(args.flags).put(`${r.path}/${id}`, { body, dryRun, idempotencyKey: idem }));
+            return EXIT.ok;
+        }
+        case "delete": {
+            const name = args.positional[1];
+            if (!name)
+                throw new UsageError(`name a resource: ${resourceNames().join(", ")}`);
+            const r = assertMethod(name, "DELETE");
+            const id = parseId(args.positional[2]);
+            if (!args.flags.has("yes")) {
+                throw new UsageError("delete requires --yes: delete only when the human explicitly asks");
+            }
+            out(await client(args.flags).del(`${r.path}/${id}`, { dryRun, idempotencyKey: idem }));
+            return EXIT.ok;
+        }
+        case "archive":
+        case "restore": {
+            const id = parseId(args.positional[1]);
+            out(await client(args.flags).post(`/meters/${id}/${cmd}`, { dryRun, idempotencyKey: idem }));
+            return EXIT.ok;
+        }
+        case "attach": {
+            const file = str(args.flags, "file");
+            if (!file)
+                throw new UsageError("need --file path to a PDF/photo");
+            const target = attachmentTarget(args.flags);
+            let buf;
+            try {
+                buf = readFileSync(file);
+            }
+            catch {
+                throw new UsageError(`could not read file: ${file}`);
+            }
+            if (buf.length === 0)
+                throw new UsageError("empty file");
+            if (buf.length > 10_000_000)
+                throw new UsageError("file is larger than 10 MB");
+            const mime = mimeOf(file);
+            const name = str(args.flags, "name") ?? basename(file);
+            const body = { name, mime, dataUrl: `data:${mime};base64,${buf.toString("base64")}` };
+            out(await client(args.flags).post(target.path, { body, query: target.query, dryRun, idempotencyKey: idem }));
+            return EXIT.ok;
+        }
+        case "attachments": {
+            const target = attachmentTarget(args.flags);
+            out(await client(args.flags).get(target.path, { query: target.query }));
+            return EXIT.ok;
+        }
+        case "attachment-file": {
+            const id = parseId(str(args.flags, "id"));
+            const outPath = str(args.flags, "out");
+            if (!outPath)
+                throw new UsageError("need --out path to save the file");
+            const { bytes, contentType } = await client(args.flags).download(`/attachments/${id}/file`);
+            writeFileSync(outPath, bytes);
+            out({ ok: true, path: outPath, size: bytes.length, contentType });
+            return EXIT.ok;
+        }
+        case "attachment-delete": {
+            const id = parseId(str(args.flags, "id"));
+            if (!args.flags.has("yes")) {
+                throw new UsageError("delete requires --yes: delete only when the human explicitly asks");
+            }
+            out(await client(args.flags).del(`/attachments/${id}`, { dryRun, idempotencyKey: idem }));
+            return EXIT.ok;
+        }
+        case "pending": {
+            out(readPending() ?? { pending: null });
+            return EXIT.ok;
+        }
+        case "retry": {
+            const p = readPending();
+            if (!p) {
+                out({ ok: true, pending: null, message: "no unfinished requests" });
+                return EXIT.ok;
+            }
+            const result = await client(args.flags).call(p.method, p.path, {
+                body: p.body ?? undefined,
+                idempotencyKey: p.idempotencyKey,
+                dryRun,
+            });
+            out(result);
+            return EXIT.ok;
+        }
+        case "call": {
+            const method = (args.positional[1] ?? "").toUpperCase();
+            const path = args.positional[2];
+            if (!["GET", "POST", "PUT", "DELETE"].includes(method) || !path?.startsWith("/")) {
+                throw new UsageError("usage: nalog call GET /journal --query limit=5");
+            }
+            const body = method === "GET" ? undefined : validateCallBody(await readBody(args.flags));
+            out(await client(args.flags).call(method, path, {
+                body,
+                query: listQuery(args),
+                dryRun,
+                idempotencyKey: idem,
+            }));
+            return EXIT.ok;
+        }
+        case "keys": {
+            const services = listConfiguredServices();
+            if (!args.flags.has("check")) {
+                out({ file: keysFilePath(), services });
+                return EXIT.ok;
+            }
+            out({ file: keysFilePath(), services, checks: await checkServiceKeys(args) });
+            return EXIT.ok;
+        }
+        case "skill": {
+            if (args.positional[1] !== "check") {
+                throw new UsageError("use: nalog skill check [--dir PATH]");
+            }
+            return await runSkillCheck(args);
+        }
+        case "bybit":
+            return runBybit(args);
+        case "safetrade":
+            return runSafetrade(args);
+        case "ankr":
+            return runAnkr(args);
+        default:
+            throw new UsageError(`unknown command "${cmd}". Run: nalog help`);
+    }
+}
+async function runSkillCheck(args) {
+    const dir = str(args.flags, "dir") ?? process.cwd();
+    const skillPath = join(dir, "SKILL.md");
+    const problems = [];
+    if (!existsSync(skillPath))
+        problems.push(`SKILL.md missing in ${dir}`);
+    if (!existsSync(join(dir, "api", "openapi.json")))
+        problems.push("api/openapi.json missing next to SKILL.md");
+    if (!existsSync(join(dir, "integrations")))
+        problems.push("integrations/ missing next to SKILL.md");
+    let skillApi = null;
+    if (existsSync(skillPath)) {
+        const text = readFileSync(skillPath, "utf8");
+        const match = text.match(/^api_version:\s*"([^"]+)"/m);
+        skillApi = match?.[1] ?? null;
+        if (!skillApi)
+            problems.push("SKILL.md has no api_version");
+    }
+    const cliApi = apiVersion();
+    if (skillApi && skillApi !== cliApi) {
+        problems.push(`SKILL.md api_version ${skillApi} != CLI contract ${cliApi}`);
+    }
+    let serverApi = null;
+    const key = resolveKey();
+    if (key.key) {
+        try {
+            const base = baseUrl(str(args.flags, "base-url"));
+            const res = await fetch(`${base}/openapi.json`, { signal: AbortSignal.timeout(15_000) });
+            const body = (await res.json());
+            serverApi = body.info?.version ?? null;
+            if (serverApi && skillApi && serverApi !== skillApi) {
+                problems.push(`server API ${serverApi} != SKILL.md ${skillApi}`);
+            }
+        }
+        catch (e) {
+            problems.push(`server openapi.json unreachable: ${e instanceof Error ? e.message : String(e)}`);
+        }
+    }
+    out({ ok: problems.length === 0, dir, skillApi, cliApi, serverApi, problems });
+    return problems.length === 0 ? EXIT.ok : EXIT.data;
+}
+async function checkServiceKeys(args) {
+    const checks = [];
+    const opts = { baseUrl: str(args.flags, "base-url") };
+    const nalog = resolveKey();
+    if (nalog.key) {
+        try {
+            await createClient({ key: nalog.key, baseUrl: baseUrl(opts.baseUrl) }).get("/me");
+            checks.push({ service: "nalog", ok: true });
+        }
+        catch (e) {
+            checks.push({ service: "nalog", ok: false, reason: e instanceof Error ? e.message : String(e) });
+        }
+    }
+    const bybit = resolveBybitCreds();
+    if (bybit.creds) {
+        try {
+            const info = await bybitGet("/v5/user/query-api", {}, bybit.creds, opts);
+            assertReadOnly(info);
+            checks.push({ service: "bybit", ok: true, readOnly: true });
+        }
+        catch (e) {
+            checks.push({ service: "bybit", ok: false, readOnly: false, reason: e instanceof Error ? e.message : String(e) });
+        }
+    }
+    const safetrade = resolveSafetradeCreds();
+    if (safetrade.creds) {
+        try {
+            await safetradeGet("/trade/account/members/me", {}, safetrade.creds, opts);
+            checks.push({ service: "safetrade", ok: true, note: "reachable; SafeTrade has no permissions endpoint" });
+        }
+        catch (e) {
+            checks.push({ service: "safetrade", ok: false, reason: e instanceof Error ? e.message : String(e) });
+        }
+    }
+    const ankr = resolveAnkrKey();
+    if (ankr.key) {
+        try {
+            await ankrCall("eth_chainId", [], ankr.key, { chain: "bsc" });
+            checks.push({ service: "ankr", ok: true });
+        }
+        catch (e) {
+            checks.push({ service: "ankr", ok: false, reason: e instanceof Error ? e.message : String(e) });
+        }
+    }
+    return checks;
+}
+function clampInt(v, min, max) {
+    const n = Number(v);
+    if (!Number.isInteger(n))
+        throw new UsageError(`--limit must be an integer, got: ${v}`);
+    return Math.min(max, Math.max(min, n));
+}
+async function runBybit(args) {
+    const sub = args.positional[1] ?? "help";
+    const flags = args.flags;
+    if (sub === "key") {
+        if (args.positional[2] !== "set") {
+            throw new UsageError(`use: echo '{"apiKey":"…","apiSecret":"…"}' | nalog bybit key set`);
+        }
+        const raw = (await readStdin()).trim();
+        if (!raw)
+            throw new UsageError("pass JSON with apiKey and apiSecret on stdin");
+        const parsed = parseJson(raw);
+        if (typeof parsed.apiKey !== "string" || !parsed.apiKey.trim() ||
+            typeof parsed.apiSecret !== "string" || !parsed.apiSecret.trim()) {
+            throw new UsageError(`need JSON {"apiKey":"…","apiSecret":"…"} with non-empty strings`);
+        }
+        const path = saveBybitCreds({ apiKey: parsed.apiKey, apiSecret: parsed.apiSecret });
+        out({ ok: true, path, mode: "600" });
+        return EXIT.ok;
+    }
+    const info = resolveBybitCreds();
+    if (!info.creds) {
+        throw new ApiError(401, `Bybit key not found. Ask the human for a READ-ONLY key (Bybit → API Management) ` +
+            `and pass: echo '{"apiKey":"…","apiSecret":"…"}' | nalog bybit key set ` +
+            `(file ${keysFilePath()}, bybit section, mode 600). Or BYBIT_API_KEY + BYBIT_API_SECRET.`, EXIT.auth);
+    }
+    const creds = info.creds;
+    const opts = { baseUrl: str(flags, "base-url") };
+    if (sub === "doctor") {
+        const keyInfo = await bybitGet("/v5/user/query-api", {}, creds, opts);
+        let readOnlyOk = true;
+        let reason = null;
+        try {
+            assertReadOnly(keyInfo);
+        }
+        catch (e) {
+            readOnlyOk = false;
+            reason = e instanceof Error ? e.message : String(e);
+        }
+        const warnings = [];
+        if (info.source === "file" && info.mode && info.mode !== "600") {
+            warnings.push(`mode of ${info.path}: ${info.mode}, need 600`);
+        }
+        out({
+            ok: readOnlyOk && warnings.length === 0,
+            readOnly: readOnlyOk,
+            reason,
+            key: { source: info.source, path: info.path, mode: info.mode },
+            note: keyInfo.note ?? null,
+            userID: keyInfo.userID ?? null,
+            ipsBound: Array.isArray(keyInfo.ips) ? keyInfo.ips.length : 0,
+            warnings,
+        });
+        if (!readOnlyOk)
+            return EXIT.auth;
+        return warnings.length === 0 ? EXIT.ok : EXIT.data;
+    }
+    if (sub === "trades" || sub === "deposits" || sub === "withdrawals") {
+        const from = str(flags, "from");
+        const to = str(flags, "to");
+        if ((from && !to) || (!from && to)) {
+            throw new UsageError("--from and --to must be set together (YYYY-MM-DD) or both omitted");
+        }
+        const maxPagesRaw = str(flags, "max-pages");
+        let maxPages;
+        if (maxPagesRaw !== undefined) {
+            maxPages = Number(maxPagesRaw);
+            if (!Number.isInteger(maxPages) || maxPages < 1)
+                throw new UsageError("--max-pages must be an integer >= 1");
+        }
+        // the key must be read-only — check before any data request
+        await preflightReadOnly(creds, opts);
+        let windows = [{}];
+        if (from && to) {
+            const span = sub === "trades" ? TRADE_WINDOW_MS : ASSET_WINDOW_MS;
+            windows = chunkWindows(parseDate(from), parseDate(to), span);
+        }
+        const path = sub === "trades" ? "/v5/execution/list"
+            : sub === "deposits" ? "/v5/asset/deposit/query-record"
+                : "/v5/asset/withdraw/query-record";
+        const rows = [];
+        let pages = 0;
+        let truncated = false;
+        for (const w of windows) {
+            const params = { ...w };
+            if (sub === "trades") {
+                params.category = assertCategory(str(flags, "category") ?? "spot");
+                const symbol = str(flags, "symbol");
+                if (symbol)
+                    params.symbol = symbol.toUpperCase();
+                const baseCoin = str(flags, "base-coin");
+                if (baseCoin)
+                    params.baseCoin = baseCoin.toUpperCase();
+                const limit = str(flags, "limit");
+                params.limit = limit ? clampInt(limit, 1, 100) : 100;
+            }
+            else {
+                const coin = str(flags, "coin");
+                if (coin)
+                    params.coin = coin.toUpperCase();
+                const limit = str(flags, "limit");
+                params.limit = limit ? clampInt(limit, 1, 50) : 50;
+                if (sub === "withdrawals") {
+                    const wt = str(flags, "withdraw-type");
+                    params.withdrawType = wt ? assertWithdrawType(wt) : 2;
+                }
+            }
+            const res = await fetchAllRows(path, params, creds, { ...opts, maxPages });
+            rows.push(...res.rows);
+            pages += res.pages;
+            truncated = truncated || res.truncated;
+        }
+        out({ source: "bybit", kind: sub, count: rows.length, pages, truncated, windows: windows.length, rows });
+        return EXIT.ok;
+    }
+    throw new UsageError("commands: nalog bybit key set | doctor | trades | deposits | withdrawals");
+}
+async function runSafetrade(args) {
+    const sub = args.positional[1] ?? "help";
+    const flags = args.flags;
+    if (sub === "key") {
+        if (args.positional[2] !== "set") {
+            throw new UsageError(`use: echo '{"apiKey":"…","apiSecret":"…"}' | nalog safetrade key set`);
+        }
+        const raw = (await readStdin()).trim();
+        if (!raw)
+            throw new UsageError("pass JSON with apiKey and apiSecret on stdin");
+        const parsed = parseJson(raw);
+        if (typeof parsed.apiKey !== "string" || !parsed.apiKey.trim() ||
+            typeof parsed.apiSecret !== "string" || !parsed.apiSecret.trim()) {
+            throw new UsageError(`need JSON {"apiKey":"…","apiSecret":"…"} with non-empty strings`);
+        }
+        const path = saveSafetradeCreds({ apiKey: parsed.apiKey, apiSecret: parsed.apiSecret });
+        out({ ok: true, path, mode: "600" });
+        return EXIT.ok;
+    }
+    const info = resolveSafetradeCreds();
+    if (!info.creds) {
+        throw new ApiError(401, `SafeTrade key not found. Ask the human to create a key (safe.trade → API settings, ` +
+            `2FA required, minimal permissions + IP whitelist) and pass: echo '{"apiKey":"…","apiSecret":"…"}' | nalog safetrade key set ` +
+            `(file ${keysFilePath()}, safetrade section, mode 600). Or SAFETRADE_API_KEY + SAFETRADE_API_SECRET.`, EXIT.auth);
+    }
+    const creds = info.creds;
+    const opts = { baseUrl: str(flags, "base-url") };
+    if (sub === "doctor") {
+        const me = await safetradeGet("/trade/account/members/me", {}, creds, opts);
+        const warnings = [];
+        if (info.source === "file" && info.mode && info.mode !== "600") {
+            warnings.push(`mode of ${info.path}: ${info.mode}, need 600`);
+        }
+        out({
+            ok: warnings.length === 0,
+            key: { source: info.source, path: info.path, mode: info.mode },
+            me,
+            readOnlyNote: "SafeTrade has no key-permissions endpoint; read-only is guaranteed by the GET allowlist in code. " +
+                "Ask the human for a key with minimal permissions and an IP whitelist.",
+            warnings,
+        });
+        return warnings.length === 0 ? EXIT.ok : EXIT.data;
+    }
+    if (sub === "trades" || sub === "deposits" || sub === "withdrawals") {
+        const range = timeRange(str(flags, "from"), str(flags, "to"));
+        const maxPagesRaw = str(flags, "max-pages");
+        let maxPages;
+        if (maxPagesRaw !== undefined) {
+            maxPages = Number(maxPagesRaw);
+            if (!Number.isInteger(maxPages) || maxPages < 1)
+                throw new UsageError("--max-pages must be an integer >= 1");
+        }
+        const limitRaw = str(flags, "limit");
+        const limit = limitRaw ? clampInt(limitRaw, 1, 100) : 100;
+        const params = { ...range };
+        let path;
+        if (sub === "trades") {
+            path = "/trade/market/trades";
+            const market = str(flags, "market");
+            if (market)
+                params.market = market.toLowerCase();
+            const side = str(flags, "side");
+            if (side)
+                params.side = assertSide(side);
+        }
+        else if (sub === "deposits") {
+            path = "/trade/account/deposits";
+            const coin = str(flags, "coin");
+            if (coin)
+                params.currency = coin.toLowerCase();
+            const status = str(flags, "status");
+            if (status)
+                params.status = status;
+        }
+        else {
+            path = "/trade/account/withdraws";
+            const coin = str(flags, "coin");
+            if (coin)
+                params.currency = coin.toLowerCase();
+            const type = str(flags, "type");
+            if (type)
+                params.type = assertSafetradeType(type);
+            const status = str(flags, "status");
+            if (status)
+                params.status = status;
+        }
+        const res = await fetchAllPages(path, params, creds, { ...opts, limit, maxPages });
+        out({ source: "safetrade", kind: sub, count: res.rows.length, pages: res.pages, truncated: res.truncated, rows: res.rows });
+        return EXIT.ok;
+    }
+    throw new UsageError("commands: nalog safetrade key set | doctor | trades | deposits | withdrawals");
+}
+async function runAnkr(args) {
+    const sub = args.positional[1] ?? "help";
+    const flags = args.flags;
+    if (sub === "key") {
+        if (args.positional[2] !== "set") {
+            throw new UsageError(`use: echo '{"apiKey":"…"}' | nalog ankr key set (an endpoint URL is also accepted)`);
+        }
+        const raw = (await readStdin()).trim();
+        if (!raw)
+            throw new UsageError("pass a key, an endpoint URL, or JSON {apiKey|endpoint} on stdin");
+        let key;
+        if (raw.startsWith("{")) {
+            const parsed = parseJson(raw);
+            const v = typeof parsed.apiKey === "string" && parsed.apiKey.trim() ? parsed.apiKey
+                : typeof parsed.endpoint === "string" && parsed.endpoint.trim() ? parsed.endpoint : null;
+            if (!v)
+                throw new UsageError(`need JSON {"apiKey":"…"} or {"endpoint":"https://rpc.ankr.com/…/<key>"}`);
+            key = extractAnkrKey(v);
+        }
+        else {
+            key = extractAnkrKey(raw);
+        }
+        const path = saveAnkrKey(key);
+        out({ ok: true, path, mode: "600" });
+        return EXIT.ok;
+    }
+    const info = resolveAnkrKey();
+    if (!info.key) {
+        throw new ApiError(401, `Ankr API key not found. Create a free key at https://www.ankr.com/rpc/ and pass: ` +
+            `echo '{"apiKey":"…"}' | nalog ankr key set (file ${keysFilePath()}, ankr section, mode 600). Or ANKR_API_KEY.`, EXIT.auth);
+    }
+    const apiKey = info.key;
+    const chain = str(flags, "chain") ?? DEFAULT_CHAIN;
+    const tierRaw = str(flags, "tier");
+    let tier = 0;
+    if (tierRaw !== undefined) {
+        tier = Number(tierRaw);
+        if (![0, 1, 2].includes(tier))
+            throw new UsageError("--tier: 0 | 1 | 2");
+    }
+    const opts = { baseUrl: str(flags, "base-url"), chain, tier };
+    if (sub === "doctor") {
+        const cid = await ankrCall("eth_chainId", [], apiKey, opts);
+        const bn = await ankrCall("eth_blockNumber", [], apiKey, opts);
+        const warnings = [];
+        if (info.source === "file" && info.mode && info.mode !== "600") {
+            warnings.push(`mode of ${info.path}: ${info.mode}, need 600`);
+        }
+        out({
+            ok: warnings.length === 0,
+            chain,
+            chainId: Number(hexToBigInt(cid.result)),
+            latestBlock: Number(hexToBigInt(bn.result)),
+            tokenTier: bn.tokenTier,
+            key: { source: info.source, path: info.path, mode: info.mode },
+            warnings,
+        });
+        return warnings.length === 0 ? EXIT.ok : EXIT.data;
+    }
+    if (sub === "balance") {
+        const address = str(flags, "address");
+        if (!address)
+            throw new UsageError("need --address 0x…");
+        assertAddress(address);
+        out(await getBalance(address, apiKey, { ...opts, native: flags.has("native"), token: str(flags, "token") }));
+        return EXIT.ok;
+    }
+    if (sub === "transfers") {
+        const address = str(flags, "address");
+        if (!address)
+            throw new UsageError("need --address 0x…");
+        assertAddress(address);
+        const direction = (str(flags, "direction") ?? "in");
+        const num = (name) => {
+            const v = str(flags, name);
+            if (v === undefined)
+                return undefined;
+            const n = Number(v);
+            if (!Number.isInteger(n) || n < 0)
+                throw new UsageError(`--${name} must be an integer >= 0`);
+            return n;
+        };
+        out(await getTransfers(address, apiKey, {
+            ...opts,
+            token: str(flags, "token"),
+            direction,
+            fromBlock: num("from-block"),
+            toBlock: num("to-block"),
+            blocks: num("blocks"),
+            maxChunks: num("max-chunks"),
+        }));
+        return EXIT.ok;
+    }
+    throw new UsageError("commands: nalog ankr key set | doctor | balance | transfers");
+}
+function validateCallBody(body) {
+    if (typeof body !== "object" || body === null) {
+        throw new UsageError("body must be a JSON object");
+    }
+    return body;
+}
+run()
+    .then((code) => {
+    process.exitCode = code;
+})
+    .catch((err) => {
+    if (err instanceof UnknownOutcomeError) {
+        process.stderr.write(`${JSON.stringify({
+            error: {
+                message: err.message,
+                exit: err.exit,
+                idempotencyKey: err.idempotencyKey,
+                next: "nalog retry",
+            },
+        }, null, 2)}\n`);
+        process.exitCode = err.exit;
+        return;
+    }
+    if (err instanceof ApiError) {
+        process.stderr.write(`${JSON.stringify({ error: { message: err.message, status: err.status, exit: err.exit } }, null, 2)}\n`);
+        process.exitCode = err.exit;
+        return;
+    }
+    if (err instanceof UsageError) {
+        process.stderr.write(`${JSON.stringify({ error: { message: err.message, exit: err.exit } }, null, 2)}\n`);
+        process.exitCode = err.exit;
+        return;
+    }
+    process.stderr.write(`${JSON.stringify({ error: { message: err instanceof Error ? err.message : String(err), exit: EXIT.internal } }, null, 2)}\n`);
+    process.exitCode = EXIT.internal;
+});

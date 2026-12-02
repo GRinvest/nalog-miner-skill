@@ -5,18 +5,17 @@ Node >= 20 is required. Everything else is three steps.
 ## 1. CLI
 
 ```bash
-npm i -g github:GRinvest/nalog-miner-skill
+npm i -g github:GRinvest/nalog-miner-skill    # dist/ is in the repo; no TypeScript needed
 nalog version
 ```
 
-If a global install is not available, or `prepare` fails (`tsc` on PATH is broken):
+If that fails, clone and use the committed build. Do not rebuild unless you change sources:
 
 ```bash
 git clone https://github.com/GRinvest/nalog-miner-skill.git
-cd nalog-miner-skill && npm install --ignore-scripts
-node node_modules/typescript/bin/tsc -p tsconfig.json
+cd nalog-miner-skill
 chmod +x dist/src/cli.js
-node dist/src/cli.js doctor      # every command in this form
+node dist/src/cli.js version
 ```
 
 ## 2. Key

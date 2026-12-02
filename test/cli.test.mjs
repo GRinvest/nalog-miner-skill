@@ -120,6 +120,31 @@ test("key set rejects a key of the wrong shape", () => {
   assert.match(JSON.parse(r.stderr).error.message, /cb_live_/);
 });
 
+test("skill check accepts this repository without a key", () => {
+  const root = fileURLToPath(new URL("..", import.meta.url));
+  const empty = mkdtempSync(join(tmpdir(), "nalog-skill-"));
+  const r = run(["skill", "check", "--dir", root], {
+    env: { NALOG_API_KEY: "", NALOG_CONFIG_DIR: empty },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  const body = JSON.parse(r.stdout);
+  assert.equal(body.ok, true);
+  assert.equal(body.skillApi, body.cliApi);
+  assert.equal(body.serverApi, null);
+});
+
+test("update dry-run does not hit the network", () => {
+  const r = run(
+    ["update", "journal", "1", "--json", '{"opDate":"2026-12-01","type":"mining","assetId":1,"quantity":"32","rateUsdt":"1.9","rateCbr":"82","txid":"payout","fromPoolId":1,"toServiceId":1,"toWalletId":1}', "--dry-run"],
+    { env: { NALOG_API_KEY: "cb_live_test" } },
+  );
+  assert.equal(r.status, 0, r.stderr);
+  const body = JSON.parse(r.stdout);
+  assert.equal(body.dryRun, true);
+  assert.equal(body.method, "PUT");
+  assert.match(body.url, /\/journal\/1$/);
+});
+
 test("empty pending means retry sends nothing", () => {
   const r = run(["retry"], { env: { NALOG_API_KEY: "cb_live_test" } });
   assert.equal(r.status, 0);

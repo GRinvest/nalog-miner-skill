@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.6.4 — global install does not need TypeScript
+
+`npm i -g github:…` does not install devDependencies, so `prepare` could not find
+`typescript` and the package never installed. The repository now ships `dist/`.
+`prepare` rebuilds only when TypeScript is present; otherwise it keeps the committed build.
+
+- `nalog skill check --dir PATH` compares `SKILL.md` `api_version` with the CLI contract and, when a key is set, with the server. It also checks that `api/` and `integrations/` sit next to `SKILL.md`.
+- `nalog keys --check` calls each configured service. Bybit must be `readOnly=1`.
+- Install docs: agent id comes from `openclaw agents list --json`, not the workspace directory name. The skill goes in `<workspace>/skills/`. A failed global install must set `SRC` to the clone. A running session sees a new skill on the next turn; do not restart the gateway.
+- The wallet rule no longer says every balance has a wallet id. `nalog balances` may return `walletId: null`; the journal id comes from `nalog list wallets`.
+
 ## 1.6.3 — install and dry-run match real use
 
 - `prepare` / `build` call `node node_modules/typescript/bin/tsc`, not `tsc` on PATH. A broken global shim no longer fails the install. Install docs include the `--ignore-scripts` plus local `tsc` fallback.

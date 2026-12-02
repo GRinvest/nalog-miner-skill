@@ -5,9 +5,12 @@ You need the CLI on PATH and a skill the agent can see in the project context.
 ## 1. CLI
 
 ```bash
-npm i -g github:GRinvest/nalog-miner-skill    # Node >= 20
+npm i -g github:GRinvest/nalog-miner-skill    # Node >= 20; dist/ is already built
 nalog version
 ```
+
+If this fails, clone the repo and use the committed `dist/` (see `install/openclaw.md`).
+Set `SRC` to that clone. Do not assume `npm root -g` exists after a failed install.
 
 ## 2. Skill in the project
 
