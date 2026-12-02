@@ -63,7 +63,7 @@ SKILL.md                  навык для агента: правила, сце
 src/                      ядро бухгалтерии: config, contract, client, cli, errors
 integrations/             интеграции: папка на сервис (README + код + тесты)
 integrations/bybit/       Bybit: только чтение, белый список GET-путей
-integrations/safetrade/   SafeTrade: только чтение, HMAC nonce+kid, swagger-снимок
+integrations/safetrade/   SafeTrade: только чтение, HMAC nonce+kid
 dist/                     сборка (создаётся при установке)
 api/openapi.json          снимок контракта с прода — не правится руками
 api/CHANGELOG.md          что менялось в контракте API

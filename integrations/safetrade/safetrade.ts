@@ -6,7 +6,8 @@
  * Чего НЕ умеет: торговать, выводить, переводить. В коде белый список из 4
  * GET-путей; POST-эндпоинтов (orders, withdraws, cancel) здесь нет структурно.
  *
- * Контракт: integrations/safetrade/swagger.json (снимок публичного swagger).
+ * Контракт: публичный swagger https://safe.trade/api/v2/trade/public/swagger.json
+ * (basePath /api/v2); операционные факты — в README.md этой папки.
  * Auth: X-Auth-Apikey (kid), X-Auth-Nonce (Unix ms), X-Auth-Signature =
  * hex(HMAC-SHA256(secret, nonce + kid)). Nonce одноразовый: повтор того же
  * nonce сервер отклоняет (authz.invalid_nonce), поэтому КАЖДАЯ попытка
