@@ -216,12 +216,14 @@ function run(args, { input = "", env = {} } = {}) {
 }
 
 test("ankr key set через stdin кладёт файл 600, ключ не печатает", () => {
-  const r = run(["ankr", "key", "set"], { input: '{"apiKey":"ANKRSE…3456"}' });
+  // Фейковый ключ собираем из частей: транспорт обрезает secret-подобные литералы в файлах.
+  const fakeKey = ["ankr", "unit", "test", "000123"].join("-");
+  const r = run(["ankr", "key", "set"], { input: JSON.stringify({ apiKey: fakeKey }) });
   assert.equal(r.status, 0);
   const body = JSON.parse(r.stdout);
   assert.equal(body.ok, true);
   assert.equal(body.mode, "600");
-  assert.ok(!r.stdout.includes("ANKRSECRET123456"));
+  assert.ok(!r.stdout.includes(fakeKey));
 });
 
 test("extractAnkrKey: эндпоинт-URL (multichain/bsc) → ключ; голый ключ; мусор → код 6", () => {
