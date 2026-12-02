@@ -1,9 +1,9 @@
 /**
- * Коды выхода — контракт для агента.
+ * Exit codes — the contract for the agent.
  *
- * Агент ветвится по коду, а не по тексту ошибки:
- *   0 успех · 1 внутренняя · 2 данные/бизнес-правило · 3 ключ · 4 лимит
- *   5 исход неизвестен (есть pending → `nalog retry`) · 6 ошибка вызова
+ * The agent branches on the code, not on the error text:
+ *   0 success · 1 internal · 2 data/business rule · 3 key · 4 rate limit
+ *   5 outcome unknown (pending exists → `nalog retry`) · 6 usage error
  */
 export const EXIT = {
   ok: 0,
@@ -34,7 +34,7 @@ export class ApiError extends Error {
   }
 }
 
-/** Запрос ушёл, но ответа нет: повторять можно ТОЛЬКО с тем же Idempotency-Key. */
+/** The request was sent but no response came back: retry ONLY with the same Idempotency-Key. */
 export class UnknownOutcomeError extends Error {
   readonly exit: number = EXIT.unknown;
   constructor(

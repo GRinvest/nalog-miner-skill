@@ -1,41 +1,41 @@
 /**
- * Ankr RPC — блокчейн-интеграция. ТОЛЬКО ЧТЕНИЕ.
+ * Ankr RPC — chain integration. READ-ONLY.
  *
- * Что умеет: баланс адреса (нативный и токен), входящие/исходящие переводы
- * токена (eth_getLogs по событию Transfer), номер блока, chainId.
- * Фокус: BSC (BNB Smart Chain), USDT BEP20 — отслеживать, что пришло на
- * кошелёк после вывода с биржи, и сколько на балансе.
+ * What it does: address balance (native and token), incoming and outgoing token
+ * transfers (eth_getLogs on the Transfer event), block number, chainId.
+ * Focus: BSC (BNB Smart Chain), USDT BEP20 — what arrived at the wallet after
+ * an exchange withdrawal, and the current balance.
  *
- * Чего НЕ умеет: отправлять транзакции. Белый список МЕТОДОВ (JSON-RPC —
- * всегда POST, поэтому фильтр по методу, а не по HTTP-глаголу): только
- * eth_chainId, eth_blockNumber, eth_getBalance, eth_call, eth_getLogs.
- * eth_sendRawTransaction / eth_sendTransaction / personal_* отсутствуют.
- * Приватный ключ кошелька интеграция НЕ хранит и не подписывает ничего —
- * Ankr API-key ≠ ключ кошелька, двигать средства этот код не может.
+ * What it cannot do: send transactions. Method allowlist (JSON-RPC is always
+ * POST, so the filter is the method, not the HTTP verb): only eth_chainId,
+ * eth_blockNumber, eth_getBalance, eth_call, eth_getLogs.
+ * eth_sendRawTransaction / eth_sendTransaction / personal_* are absent.
+ * The integration does NOT store a wallet private key and signs nothing —
+ * an Ankr API key is not a wallet key, so this code cannot move funds.
  *
- * TORPC (https://www.ankr.com/docs/agentic-rpc/torpc/): слой сжатия ответов.
- * Заголовок запроса Accept-Token-Tier: 0|1|2, ответа Token-Tier: <применённый>.
- * Tier не гарантирован (бюджет сжатия) — читаем фактический заголовок ответа.
- * По умолчанию tier 0 (сырой стандартный JSON-RPC): у getLogs гарантированно
- * есть transactionHash/blockNumber, нужные для txid в бухгалтерии; Transfer
- * декодируем сами (topics/data). Tier 2 «схлопывает» логи и может терять поля —
- * включать только после живой проверки формы (--tier).
+ * TORPC (https://www.ankr.com/docs/agentic-rpc/torpc/): response compression.
+ * Request header Accept-Token-Tier: 0|1|2, response Token-Tier: <applied>.
+ * The tier is not guaranteed (compression budget) — read the actual response header.
+ * Default is tier 0 (raw JSON-RPC): getLogs is guaranteed to include
+ * transactionHash/blockNumber, needed for the journal txid; Transfer is decoded
+ * locally (topics/data). Tier 2 collapses logs and can drop fields — enable it
+ * only after a live check of the response shape (--tier).
  *
- * Ключ ОБЯЗАТЕЛЕН: публичный доступ Ankr закрыт (-32000 Unauthorized).
- * Бесплатный ключ: https://www.ankr.com/rpc/. Эндпоинт: rpc.ankr.com/<chain>/<key>.
+ * A key is REQUIRED: Ankr public access is closed (-32000 Unauthorized).
+ * Free key: https://www.ankr.com/rpc/. Endpoint: rpc.ankr.com/<chain>/<key>.
  *
- * Бизнес-логики нет: курсы, FIFO, налоги считает сервер бухгалтерии.
- * Здесь только транспорт, декодирование ABI-формата и нарезка блоков.
+ * No business logic: rates, FIFO, and taxes are computed by the accounting server.
+ * This file is transport, ABI decoding, and block chunking only.
  */
 import { ApiError, EXIT, UsageError } from "../../src/errors.js";
 
 export const ANKR_BASE = "https://rpc.ankr.com";
 export const DEFAULT_CHAIN = "bsc";
-/** Канонический USDT (BEP20) в BSC. balance-команда читает symbol()/decimals() у контракта — самопроверка. */
+/** Canonical USDT (BEP20) on BSC. balance reads symbol()/decimals() from the contract as a self-check. */
 export const USDT_BSC = "0x55d398326f99059fF775485246999027B3197955";
 export const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 
-/** Белый список read-only методов. Всё остальное — отказ до сети. */
+/** Read-only method allowlist. Anything else is refused before the network. */
 export const READ_METHODS = [
   "eth_chainId",
   "eth_blockNumber",
@@ -65,40 +65,41 @@ export function ankrBaseUrl(override?: string): string {
 
 export function assertAddress(a: string): string {
   if (!/^0x[0-9a-fA-F]{40}$/.test(a)) {
-    throw new UsageError(`адрес должен быть 0x + 40 hex, получено: ${a}`);
+    throw new UsageError(`address must be 0x + 40 hex, got: ${a}`);
   }
   return a;
 }
 
 export function assertChain(c: string): string {
   if (!/^[a-z0-9-]{2,32}$/.test(c)) {
-    throw new UsageError(`chain slug должен быть вида bsc/eth/polygon, получено: ${c}`);
+    throw new UsageError(`chain slug must look like bsc/eth/polygon, got: ${c}`);
   }
   return c;
 }
 
 /**
- * Дашборд Ankr выдаёт эндпоинт-URL с зашитым ключом (rpc.ankr.com/multichain/<key>),
- * а не голый ключ. Принимаем URL или голый ключ; из URL берём последний сегмент пути.
- * Тот же ключ работает на per-chain путях rpc.ankr.com/<chain>/<key> (проверено живьём).
+ * The Ankr dashboard hands out an endpoint URL with the key embedded
+ * (rpc.ankr.com/multichain/<key>), not a bare key. Accept a URL or a bare key;
+ * take the last path segment from a URL. The same key works on per-chain paths
+ * rpc.ankr.com/<chain>/<key> (verified live).
  */
 export function extractAnkrKey(raw: string): string {
   const s = raw.trim();
-  if (!s) throw new UsageError("пустой ключ/эндпоинт Ankr");
+  if (!s) throw new UsageError("empty Ankr key or endpoint");
   let candidate = s;
   if (/^https?:\/\//i.test(s)) {
     let u: URL;
     try {
       u = new URL(s);
     } catch {
-      throw new UsageError(`невалидный URL: ${s.slice(0, 60)}`);
+      throw new UsageError(`invalid URL: ${s.slice(0, 60)}`);
     }
     const seg = u.pathname.split("/").filter(Boolean).pop();
-    if (!seg) throw new UsageError("в URL нет ключа (последний сегмент пути пуст)");
+    if (!seg) throw new UsageError("URL has no key (the last path segment is empty)");
     candidate = seg;
   }
   if (!/^[A-Za-z0-9_-]{16,128}$/.test(candidate)) {
-    throw new UsageError("ключ Ankr: ожидается 16–128 символов [A-Za-z0-9_-] либо эндпоинт-URL rpc.ankr.com/…/<key>");
+    throw new UsageError("Ankr key: expected 16-128 chars [A-Za-z0-9_-], or an endpoint URL rpc.ankr.com/.../<key>");
   }
   return candidate;
 }
@@ -109,12 +110,12 @@ function padAddress(a: string): string {
 
 export function hexToBigInt(h: string): bigint {
   if (typeof h !== "string" || !/^0x[0-9a-fA-F]*$/.test(h)) {
-    throw new UsageError(`ожидался hex, получено: ${String(h).slice(0, 40)}`);
+    throw new UsageError(`expected hex, got: ${String(h).slice(0, 40)}`);
   }
   return h === "0x" ? 0n : BigInt(h);
 }
 
-/** Сырое значение (base units) → десятичная строка с учётом decimals. Без округления. */
+/** Raw value (base units) to a decimal string using decimals. No rounding. */
 export function toDecimalString(raw: bigint, decimals: number): string {
   const neg = raw < 0n;
   const s = (neg ? -raw : raw).toString().padStart(decimals + 1, "0");
@@ -130,7 +131,7 @@ interface RpcEnvelope {
   error?: { code?: number; message?: string };
 }
 
-/** Один JSON-RPC вызов read-only метода с TORPC-негоциацией и ретраями. */
+/** One JSON-RPC call of a read-only method, with TORPC negotiation and retries. */
 export async function ankrCall<T = unknown>(
   method: string,
   params: unknown[],
@@ -139,12 +140,12 @@ export async function ankrCall<T = unknown>(
 ): Promise<{ result: T; tokenTier: string | null }> {
   if (!READ_SET.has(method)) {
     throw new UsageError(
-      `Ankr-интеграция только для чтения: метод «${method}» не разрешён. ` +
-        `Разрешены: ${READ_METHODS.join(", ")}. Отправлять транзакции этот код не умеет.`,
+      `Ankr integration is read-only: method "${method}" is not allowed. ` +
+        `Allowed: ${READ_METHODS.join(", ")}. This code cannot send transactions.`,
     );
   }
   if (!apiKey || !apiKey.trim()) {
-    throw new ApiError(401, "Ankr API-ключ не задан. Создай бесплатный на https://www.ankr.com/rpc/ и положи: echo '{\"apiKey\":\"…\"}' | nalog ankr key set", EXIT.auth);
+    throw new ApiError(401, "Ankr API key is not set. Create a free one at https://www.ankr.com/rpc/ and store it: echo '{\"apiKey\":\"…\"}' | nalog ankr key set", EXIT.auth);
   }
   const fetchImpl = opts.fetchImpl ?? fetch;
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
@@ -165,7 +166,7 @@ export async function ankrCall<T = unknown>(
     } catch (e) {
       lastErr = e instanceof Error ? e.message : String(e);
       if (attempt < maxAttempts) { await sleep(500 * attempt); continue; }
-      throw new ApiError(0, `Ankr: сеть недоступна (${lastErr})`, EXIT.unknown);
+      throw new ApiError(0, `Ankr: network unavailable (${lastErr})`, EXIT.unknown);
     }
     if (res.status === 429 && attempt < maxAttempts) {
       const raw = Number(res.headers.get("retry-after") ?? "2");
@@ -191,18 +192,18 @@ export async function ankrCall<T = unknown>(
       if (/unauthorized|api key|authenticate/i.test(msg) || code === -32000 && /key/i.test(msg)) {
         throw new ApiError(401, `Ankr: ${msg}`, EXIT.auth);
       }
-      if (code === -32601) throw new UsageError(`Ankr: метод не поддерживается: ${msg}`);
-      if (code === -32602) throw new ApiError(400, `Ankr: невалидные параметры: ${msg}`, EXIT.data);
+      if (code === -32601) throw new UsageError(`Ankr: method not supported: ${msg}`);
+      if (code === -32602) throw new ApiError(400, `Ankr: invalid params: ${msg}`, EXIT.data);
       throw new ApiError(500, `Ankr: ${msg} (code ${code})`, EXIT.internal);
     }
     return { result: data?.result as T, tokenTier };
   }
-  throw new ApiError(0, lastErr || "Ankr: запрос не выполнен", EXIT.internal);
+  throw new ApiError(0, lastErr || "Ankr: request was not completed", EXIT.internal);
 }
 
 export interface TokenMeta { contract: string; symbol: string; decimals: number; }
 
-/** symbol()/decimals() у контракта. symbol: dynamic string или bytes32. */
+/** symbol()/decimals() of a contract. symbol is a dynamic string or bytes32. */
 export async function tokenMeta(contract: string, apiKey: string, opts: AnkrOptions = {}): Promise<TokenMeta> {
   assertAddress(contract);
   const dec = await ankrCall<string>("eth_call", [{ to: contract, data: SEL_DECIMALS }, "latest"], apiKey, opts);
@@ -254,7 +255,7 @@ export interface TransferRow {
   contract: string; txHash: string | null; blockNumber: number | null; logIndex: number | null;
 }
 
-/** Нормализация лога Transfer: сырая форма (topics/data) или декодированная TORPC (args). */
+/** Normalize a Transfer log: raw shape (topics/data) or decoded TORPC args. */
 export function normalizeTransfer(log: Record<string, unknown>, decimals: number): TransferRow {
   const args = log.args as Record<string, unknown> | undefined;
   let from: string, to: string, valueRaw: bigint;
@@ -301,7 +302,7 @@ export async function getTransfers(
   let toBlock = o.toBlock ?? latest;
   let fromBlock = o.fromBlock ?? Math.max(0, toBlock - (o.blocks ?? 10000) + 1);
   if (o.fromBlock != null && o.toBlock == null) toBlock = latest;
-  if (fromBlock > toBlock) throw new UsageError("--from-block больше --to-block");
+  if (fromBlock > toBlock) throw new UsageError("--from-block is greater than --to-block");
   const maxChunks = o.maxChunks ?? 20;
 
   const topics: (string | null)[] = [TRANSFER_TOPIC];

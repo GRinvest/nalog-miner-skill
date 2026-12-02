@@ -25,16 +25,16 @@ function client(fetchImpl, sleep = async () => {}) {
   return createClient({ key: KEY, baseUrl: BASE, fetchImpl, sleep, maxAttempts: 3 });
 }
 
-test("query собирается без пустых значений", () => {
+test("query is built without empty values", () => {
   assert.equal(buildUrl(BASE, "/journal", { type: "mining", year: 2026, x: undefined }), `${BASE}/journal?type=mining&year=2026`);
   assert.equal(buildUrl(BASE, "/me"), `${BASE}/me`);
 });
 
-test("запись сама ставит Idempotency-Key и снимает pending после ответа", async () => {
+test("a write sets Idempotency-Key itself and clears pending after the response", async () => {
   let init;
   const c = client(async (_url, i) => {
     init = i;
-    assert.ok(existsSync(join(dir, "pending.json")), "pending пишется до отправки");
+    assert.ok(existsSync(join(dir, "pending.json")), "pending is written before the request is sent");
     return reply(201, { id: 7 });
   });
   const res = await c.post("/journal", { body: { opDate: "2026-12-01", type: "mining" } });
@@ -44,7 +44,7 @@ test("запись сама ставит Idempotency-Key и снимает pendi
   assert.equal(existsSync(join(dir, "pending.json")), false);
 });
 
-test("чтение не ставит Idempotency-Key", async () => {
+test("a read does not set Idempotency-Key", async () => {
   let init;
   await client(async (_u, i) => {
     init = i;
@@ -53,7 +53,7 @@ test("чтение не ставит Idempotency-Key", async () => {
   assert.equal(init.headers["idempotency-key"], undefined);
 });
 
-test("422 — код 2 и человеческое сообщение сервера", async () => {
+test("422 is exit 2 and keeps the server message", async () => {
   const c = client(async () => reply(422, { error: { message: "Недостаточно PEARL на бирже" } }));
   await assert.rejects(
     () => c.post("/journal", { body: {} }),
@@ -61,13 +61,13 @@ test("422 — код 2 и человеческое сообщение серве
   );
 });
 
-test("401 — код 3, 403 — код 3, 429 после попыток — код 4", async () => {
+test("401 is exit 3, 403 is exit 3, 429 after retries is exit 4", async () => {
   await assert.rejects(() => client(async () => reply(401, { error: { message: "ключ" } })).get("/me"), (e) => e.exit === EXIT.auth);
   await assert.rejects(() => client(async () => reply(403, { error: { message: "только чтение" } })).post("/journal", { body: {} }), (e) => e.exit === EXIT.auth);
   await assert.rejects(() => client(async () => reply(429, { error: { message: "лимит" } })).get("/me"), (e) => e.exit === EXIT.rate);
 });
 
-test("429 уважает Retry-After и повторяет", async () => {
+test("429 honors Retry-After and retries", async () => {
   const waits = [];
   let n = 0;
   const c = client(
@@ -78,7 +78,7 @@ test("429 уважает Retry-After и повторяет", async () => {
   assert.deepEqual(waits, [3000]);
 });
 
-test("сетевой сбой записи: pending сохранён, исход неизвестен, ключ тот же", async () => {
+test("a write network failure keeps pending, outcome unknown, same key", async () => {
   const c = client(async () => {
     throw new Error("socket hang up");
   });
@@ -91,7 +91,7 @@ test("сетевой сбой записи: pending сохранён, исход
   assert.equal(pending.path, "/journal");
   assert.match(pending.idempotencyKey, /^[0-9a-f-]{36}$/);
 
-  // повтор с тем же ключом — сервер вернёт ту же запись, дубля не будет
+  // a retry with the same key returns the same row, no duplicate
   let seen;
   const retry = client(async (_u, i) => {
     seen = i;
@@ -105,12 +105,12 @@ test("сетевой сбой записи: pending сохранён, исход
   assert.equal(existsSync(join(dir, "pending.json")), false);
 });
 
-test("5xx на записи — исход неизвестен, а не «ошибка сервера»", async () => {
+test("5xx on a write is outcome unknown, not a server error", async () => {
   const c = client(async () => reply(503, { error: { message: "недоступен" } }));
   await assert.rejects(() => c.post("/journal", { body: {} }), (e) => e.exit === EXIT.unknown);
 });
 
-test("dry-run не отправляет запрос", async () => {
+test("dry-run does not send the request", async () => {
   let called = false;
   const c = client(async () => {
     called = true;
@@ -123,7 +123,7 @@ test("dry-run не отправляет запрос", async () => {
   assert.match(res.idempotencyKey, /^[0-9a-f-]{36}$/);
 });
 
-test("явный --idem используется как есть", async () => {
+test("an explicit --idem is used as given", async () => {
   let init;
   await client(async (_u, i) => {
     init = i;

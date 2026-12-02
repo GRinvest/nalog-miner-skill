@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * nalog — единственный способ для агента говорить с бухгалтерией.
+ * nalog — the only way an agent talks to the accounting app.
  *
- * stdout: JSON (успех — ответ сервера, dry-run — что было бы отправлено).
+ * stdout: JSON (success is the server response; dry-run is what would have been sent).
  * stderr: JSON {error:{message,status,exit}}.
- * Код выхода: 0 успех · 2 данные/правило · 3 ключ · 4 лимит · 5 исход неизвестен · 6 ошибка вызова.
+ * Exit code: 0 success · 2 data/rule · 3 key · 4 rate limit · 5 outcome unknown · 6 usage error.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
@@ -85,7 +85,7 @@ function parseArgs(argv: string[]): Args {
       if (value !== true) i++;
       if (name === "query" && typeof value === "string") {
         const eq = value.indexOf("=");
-        if (eq < 1) throw new UsageError(`--query ожидает вид ключ=значение, получено: ${value}`);
+        if (eq < 1) throw new UsageError(`--query expects key=value, got: ${value}`);
         query[value.slice(0, eq)] = value.slice(eq + 1);
       } else {
         flags.set(name, value);
@@ -106,7 +106,7 @@ function parseJson(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch (e) {
-    throw new UsageError(`невалидный JSON: ${e instanceof Error ? e.message : String(e)}`);
+    throw new UsageError(`invalid JSON: ${e instanceof Error ? e.message : String(e)}`);
   }
 }
 
@@ -124,7 +124,7 @@ async function readBody(flags: Flags): Promise<unknown> {
   if (file !== undefined) return parseJson(readFileSync(file, "utf8"));
   const piped = await readStdin();
   if (!piped.trim()) {
-    throw new UsageError("нужно тело запроса: --json '<json>' | --file путь | JSON в stdin");
+    throw new UsageError("request body required: --json '<json>' | --file path | JSON on stdin");
   }
   return parseJson(piped);
 }
@@ -138,8 +138,8 @@ function client(flags: Flags) {
   if (!info.key) {
     throw new ApiError(
       401,
-      `ключ не найден. Создай его в кабинете (Настройки → API) и положи: printf '%s' "$KEY" | nalog key set` +
-        ` (файл ${keysFilePath()}, секция nalog, права 600). Либо задай NALOG_API_KEY.`,
+      `key not found. Create it in the cabinet (Settings → API) and store it: printf '%s' "$KEY" | nalog key set` +
+        ` (file ${keysFilePath()}, nalog section, mode 600). Or set NALOG_API_KEY.`,
       EXIT.auth,
     );
   }
@@ -170,85 +170,85 @@ function mimeOf(path: string): string {
   const dot = path.lastIndexOf(".");
   const ext = dot >= 0 ? path.slice(dot).toLowerCase() : "";
   const mime = ATTACHMENT_MIME[ext];
-  if (!mime) throw new UsageError(`неизвестное расширение «${ext}»: допустимы pdf, png, jpg, jpeg, webp, gif, mp4, webm`);
+  if (!mime) throw new UsageError(`unknown extension "${ext}": allowed pdf, png, jpg, jpeg, webp, gif, mp4, webm`);
   return mime;
 }
 
-/** Цель вложения: журнал (только fiat проверит сервер) или показание счётчика. */
+/** Attachment target: a journal row (the server allows fiat only) or a meter reading. */
 function attachmentTarget(flags: Flags): { path: string; query?: Record<string, string> } {
   const journal = str(flags, "journal");
   const meter = str(flags, "meter");
-  if (journal !== undefined && meter !== undefined) throw new UsageError("выбери одно: --journal ID или --meter ID");
+  if (journal !== undefined && meter !== undefined) throw new UsageError("choose one: --journal ID or --meter ID");
   if (journal !== undefined) return { path: `/journal/${parseId(journal)}/attachments` };
   if (meter !== undefined) {
     const year = str(flags, "year");
     const month = str(flags, "month");
-    if (year === undefined || month === undefined) throw new UsageError("--meter требует --year и --month");
+    if (year === undefined || month === undefined) throw new UsageError("--meter requires --year and --month");
     return { path: `/meters/${parseId(meter)}/attachments`, query: { year, month } };
   }
-  throw new UsageError("нужен --journal ID или --meter ID --year Y --month M");
+  throw new UsageError("need --journal ID or --meter ID --year Y --month M");
 }
 
-const HELP = `nalog — учёт майнинга «Крипто Бухгалтерия» (https://nalogminer.ru)
+const HELP = `nalog — mining accounting for Crypto Accounting (https://nalogminer.ru)
 
-Первый запуск:
-  printf '%s' "$KEY" | nalog key set     # ключ в ~/.config/nalog/keys.json (секция nalog, 600), не в репо
-  nalog doctor                          # ключ, версия API, подписка, граница закрытых периодов
-  nalog keys                            # какие сервисы настроены (без значений ключей)
+First run:
+  printf '%s' "$KEY" | nalog key set     # key in ~/.config/nalog/keys.json (nalog section, mode 600), not in the repo
+  nalog doctor                          # key, API version, subscription, closed-period boundary
+  nalog keys                            # which services are configured (no key values)
 
-Чтение:
+Read:
   nalog me | balances | periods
   nalog cbr-rate 2026-12-01
   nalog list journal --query type=mining --query year=2026 --limit 50
   nalog list assets|pools|services|wallets|banks|meters|power
   nalog get journal 42
 
-Запись (Idempotency-Key генерируется сам):
+Write (Idempotency-Key is generated automatically):
   nalog add journal --json '{"opDate":"2026-12-01","type":"mining",...}'
   echo '{"ticker":"PEARL","fullName":"Pearl","network":"PEARL"}' | nalog add assets
   nalog update journal 42 --file draft.json
-  nalog delete journal 42 --yes         # только по явной просьбе человека
-  nalog archive 3 | nalog restore 3     # счётчик
+  nalog delete journal 42 --yes         # only when the human explicitly asks
+  nalog archive 3 | nalog restore 3     # meter
 
-Вложения (только показания счётчика и вывод в фиат; PDF/фото/видео до 10 МБ, 5 на запись):
-  nalog attach --journal 42 --file чек.pdf        # чек к продаже за рубли
-  nalog attach --meter 3 --year 2026 --month 12 --file табло.png
-  nalog attachments --journal 42                  # список вложений
-  nalog attachment-file --id 7 --out чек.pdf      # скачать файл
-  nalog attachment-delete --id 7 --yes            # только по явной просьбе человека
+Attachments (meter readings and fiat withdrawals only; PDF/photo/video up to 10 MB, 5 per record):
+  nalog attach --journal 42 --file receipt.pdf
+  nalog attach --meter 3 --year 2026 --month 12 --file display.png
+  nalog attachments --journal 42
+  nalog attachment-file --id 7 --out receipt.pdf
+  nalog attachment-delete --id 7 --yes
 
-Сбой и повтор:
-  nalog pending                         # незавершённый запрос, если есть
-  nalog retry                           # повтор с ТЕМ ЖЕ ключом: дубль не создастся
+Failure and retry:
+  nalog pending                         # unfinished request, if any
+  nalog retry                           # retry with the SAME key: no duplicate row
 
-Bybit (только чтение, ключ строго read-only; подробности: integrations/bybit/README.md):
-  echo '{"apiKey":"…","apiSecret":"…"}' | nalog bybit key set   # keys.json, секция bybit (600)
-  nalog bybit doctor                      # проверка: ключ read-only, без прав записи
+Bybit (read-only, key must be strictly read-only; details: integrations/bybit/README.md):
+  echo '{"apiKey":"…","apiSecret":"…"}' | nalog bybit key set
+  nalog bybit doctor
   nalog bybit trades --category spot --from 2026-11-01 --to 2026-11-30
   nalog bybit deposits --coin USDT --from 2026-11-01 --to 2026-11-30
   nalog bybit withdrawals --withdraw-type 2 --from 2026-11-01 --to 2026-11-30
 
-SafeTrade (только чтение; подробности: integrations/safetrade/README.md):
-  echo '{"apiKey":"***","apiSecret":"…"}' | nalog safetrade key set   # keys.json, секция safetrade (600)
-  nalog safetrade doctor                    # проверка ключа (members/me)
+SafeTrade (read-only; details: integrations/safetrade/README.md):
+  echo '{"apiKey":"…","apiSecret":"…"}' | nalog safetrade key set
+  nalog safetrade doctor
   nalog safetrade trades --market btcusdt --from 2026-11-01 --to 2026-11-30
   nalog safetrade deposits --coin usdt --from 2026-11-01 --to 2026-11-30
   nalog safetrade withdrawals --type onchain --from 2026-11-01 --to 2026-11-30
 
-Ankr RPC (блокчейн, только чтение; подробности: integrations/ankr/README.md):
-  echo '{"apiKey":"…"}' | nalog ankr key set        # keys.json, секция ankr (600); ключ бесплатный: ankr.com/rpc
-  nalog ankr doctor                               # chainId + последний блок (по умолчанию bsc)
+Ankr RPC (chain, read-only; details: integrations/ankr/README.md):
+  echo '{"apiKey":"…"}' | nalog ankr key set
+  nalog ankr doctor
   nalog ankr balance --address 0x… [--token 0x… | --native] [--chain bsc]
   nalog ankr transfers --address 0x… [--direction in|out|all] [--blocks N | --from-block N --to-block N]
 
-Прочее:
+Other:
   nalog call GET /journal --query limit=5
   nalog add journal --json '...' --dry-run
   nalog keys | version | help
 
-Флаги: --json --file --query k=v --limit --offset --idem KEY --dry-run --base-url URL --yes
-Коды выхода: 0 успех · 2 данные/правило · 3 ключ · 4 лимит · 5 исход неизвестен (nalog retry) · 6 ошибка вызова
-Ресурсы: ${resourceNames().join(", ")}
+Flags: --json --file --query k=v --limit --offset --idem KEY --dry-run --base-url URL --yes
+Exit codes: 0 success · 2 data/rule · 3 key · 4 rate limit · 5 outcome unknown (nalog retry) · 6 usage error
+Resources: ${resourceNames().join(", ")}
 `;
 
 async function run(): Promise<number> {
@@ -275,11 +275,11 @@ async function run(): Promise<number> {
 
     case "key": {
       const sub = args.positional[1];
-      if (sub !== "set") throw new UsageError("используй: printf '%s' \"$KEY\" | nalog key set");
+      if (sub !== "set") throw new UsageError("use: printf '%s' \"$KEY\" | nalog key set");
       const raw = (await readStdin()).trim();
-      if (!raw) throw new UsageError("передай ключ в stdin: printf '%s' \"$KEY\" | nalog key set");
+      if (!raw) throw new UsageError("pass the key on stdin: printf '%s' \"$KEY\" | nalog key set");
       if (!raw.startsWith(KEY_PREFIX)) {
-        throw new UsageError(`ключ должен начинаться с ${KEY_PREFIX} — возьми его в кабинете, не выдумывай`);
+        throw new UsageError(`key must start with ${KEY_PREFIX} — take it from the cabinet, do not invent one`);
       }
       const path = saveKey(raw);
       out({ ok: true, path, mode: "600" });
@@ -291,7 +291,7 @@ async function run(): Promise<number> {
       if (!info.key) {
         throw new ApiError(
           401,
-          `ключ не найден: printf '%s' "$KEY" | nalog key set (файл ${keysFilePath()})`,
+          `key not found: printf '%s' "$KEY" | nalog key set (file ${keysFilePath()})`,
           EXIT.auth,
         );
       }
@@ -310,13 +310,13 @@ async function run(): Promise<number> {
       const skillVersion = apiVersion();
       const warnings: string[] = [];
       if (info.source === "file" && info.mode && info.mode !== "600") {
-        warnings.push(`права на ${info.path}: ${info.mode}, нужно 600`);
+        warnings.push(`mode of ${info.path}: ${info.mode}, need 600`);
       }
       if (!serverVersion) {
-        warnings.push("не удалось прочитать /openapi.json — версия сервера неизвестна");
+        warnings.push("could not read /openapi.json — server version unknown");
       } else if (serverVersion !== skillVersion) {
         warnings.push(
-          `на сервере API ${serverVersion}, навык знает ${skillVersion} — обнови навык из репозитория`,
+          `server API is ${serverVersion}, skill knows ${skillVersion} — update the skill from the repository`,
         );
       }
       out({
@@ -345,7 +345,7 @@ async function run(): Promise<number> {
     case "cbr-rate": {
       const date = args.positional[1];
       if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-        throw new UsageError("нужна дата в виде ГГГГ-ММ-ДД: nalog cbr-rate 2026-12-01");
+        throw new UsageError("date must be YYYY-MM-DD: nalog cbr-rate 2026-12-01");
       }
       out(await client(args.flags).get("/cbr-rate", { query: { date } }));
       return EXIT.ok;
@@ -353,7 +353,7 @@ async function run(): Promise<number> {
 
     case "list": {
       const name = args.positional[1];
-      if (!name) throw new UsageError(`укажи ресурс: ${resourceNames().join(", ")}`);
+      if (!name) throw new UsageError(`name a resource: ${resourceNames().join(", ")}`);
       const r = assertMethod(name, "GET");
       out(await client(args.flags).get(r.path, { query: listQuery(args) }));
       return EXIT.ok;
@@ -361,9 +361,9 @@ async function run(): Promise<number> {
 
     case "get": {
       const name = args.positional[1];
-      if (!name) throw new UsageError(`укажи ресурс: ${resourceNames().join(", ")}`);
+      if (!name) throw new UsageError(`name a resource: ${resourceNames().join(", ")}`);
       const r = assertMethod(name, "GET");
-      if (!r.id) throw new UsageError(`у ресурса «${name}» нет чтения по id — используй nalog list ${name}`);
+      if (!r.id) throw new UsageError(`resource "${name}" has no get-by-id — use nalog list ${name}`);
       const id = parseId(args.positional[2]);
       out(await client(args.flags).get(`${r.path}/${id}`));
       return EXIT.ok;
@@ -371,7 +371,7 @@ async function run(): Promise<number> {
 
     case "add": {
       const name = args.positional[1];
-      if (!name) throw new UsageError(`укажи ресурс: ${resourceNames().join(", ")}`);
+      if (!name) throw new UsageError(`name a resource: ${resourceNames().join(", ")}`);
       const r = assertMethod(name, "POST");
       const body = validateDraft(name, await readBody(args.flags));
       out(await client(args.flags).post(r.path, { body, dryRun, idempotencyKey: idem }));
@@ -380,7 +380,7 @@ async function run(): Promise<number> {
 
     case "update": {
       const name = args.positional[1];
-      if (!name) throw new UsageError(`укажи ресурс: ${resourceNames().join(", ")}`);
+      if (!name) throw new UsageError(`name a resource: ${resourceNames().join(", ")}`);
       const r = assertMethod(name, "PUT");
       const id = parseId(args.positional[2]);
       const body = validateDraft(name, await readBody(args.flags));
@@ -390,11 +390,11 @@ async function run(): Promise<number> {
 
     case "delete": {
       const name = args.positional[1];
-      if (!name) throw new UsageError(`укажи ресурс: ${resourceNames().join(", ")}`);
+      if (!name) throw new UsageError(`name a resource: ${resourceNames().join(", ")}`);
       const r = assertMethod(name, "DELETE");
       const id = parseId(args.positional[2]);
       if (!args.flags.has("yes")) {
-        throw new UsageError("удаление требует --yes: удаляй только по явной просьбе человека");
+        throw new UsageError("delete requires --yes: delete only when the human explicitly asks");
       }
       out(await client(args.flags).del(`${r.path}/${id}`, { dryRun, idempotencyKey: idem }));
       return EXIT.ok;
@@ -411,16 +411,16 @@ async function run(): Promise<number> {
 
     case "attach": {
       const file = str(args.flags, "file");
-      if (!file) throw new UsageError("нужен --file путь к PDF/фото");
+      if (!file) throw new UsageError("need --file path to a PDF/photo");
       const target = attachmentTarget(args.flags);
       let buf: Buffer;
       try {
         buf = readFileSync(file);
       } catch {
-        throw new UsageError(`не удалось прочитать файл: ${file}`);
+        throw new UsageError(`could not read file: ${file}`);
       }
-      if (buf.length === 0) throw new UsageError("пустой файл");
-      if (buf.length > 10_000_000) throw new UsageError("файл больше 10 МБ");
+      if (buf.length === 0) throw new UsageError("empty file");
+      if (buf.length > 10_000_000) throw new UsageError("file is larger than 10 MB");
       const mime = mimeOf(file);
       const name = str(args.flags, "name") ?? basename(file);
       const body = { name, mime, dataUrl: `data:${mime};base64,${buf.toString("base64")}` };
@@ -437,7 +437,7 @@ async function run(): Promise<number> {
     case "attachment-file": {
       const id = parseId(str(args.flags, "id"));
       const outPath = str(args.flags, "out");
-      if (!outPath) throw new UsageError("нужен --out путь для сохранения файла");
+      if (!outPath) throw new UsageError("need --out path to save the file");
       const { bytes, contentType } = await client(args.flags).download(`/attachments/${id}/file`);
       writeFileSync(outPath, bytes);
       out({ ok: true, path: outPath, size: bytes.length, contentType });
@@ -447,7 +447,7 @@ async function run(): Promise<number> {
     case "attachment-delete": {
       const id = parseId(str(args.flags, "id"));
       if (!args.flags.has("yes")) {
-        throw new UsageError("удаление требует --yes: удаляй только по явной просьбе человека");
+        throw new UsageError("delete requires --yes: delete only when the human explicitly asks");
       }
       out(await client(args.flags).del(`/attachments/${id}`, { dryRun, idempotencyKey: idem }));
       return EXIT.ok;
@@ -461,7 +461,7 @@ async function run(): Promise<number> {
     case "retry": {
       const p = readPending();
       if (!p) {
-        out({ ok: true, pending: null, message: "незавершённых запросов нет" });
+        out({ ok: true, pending: null, message: "no unfinished requests" });
         return EXIT.ok;
       }
       const result = await client(args.flags).call(p.method as Method, p.path, {
@@ -477,7 +477,7 @@ async function run(): Promise<number> {
       const method = (args.positional[1] ?? "").toUpperCase();
       const path = args.positional[2];
       if (!["GET", "POST", "PUT", "DELETE"].includes(method) || !path?.startsWith("/")) {
-        throw new UsageError("вид: nalog call GET /journal --query limit=5");
+        throw new UsageError("usage: nalog call GET /journal --query limit=5");
       }
       const body =
         method === "GET" ? undefined : validateCallBody(await readBody(args.flags));
@@ -507,13 +507,13 @@ async function run(): Promise<number> {
       return runAnkr(args);
 
     default:
-      throw new UsageError(`неизвестная команда «${cmd}». Запусти: nalog help`);
+      throw new UsageError(`unknown command "${cmd}". Run: nalog help`);
   }
 }
 
 function clampInt(v: string, min: number, max: number): number {
   const n = Number(v);
-  if (!Number.isInteger(n)) throw new UsageError(`--limit должен быть целым, получено: ${v}`);
+  if (!Number.isInteger(n)) throw new UsageError(`--limit must be an integer, got: ${v}`);
   return Math.min(max, Math.max(min, n));
 }
 
@@ -523,16 +523,16 @@ async function runBybit(args: Args): Promise<number> {
 
   if (sub === "key") {
     if (args.positional[2] !== "set") {
-      throw new UsageError(`используй: echo '{"apiKey":"…","apiSecret":"…"}' | nalog bybit key set`);
+      throw new UsageError(`use: echo '{"apiKey":"…","apiSecret":"…"}' | nalog bybit key set`);
     }
     const raw = (await readStdin()).trim();
-    if (!raw) throw new UsageError("передай JSON с apiKey и apiSecret в stdin");
+    if (!raw) throw new UsageError("pass JSON with apiKey and apiSecret on stdin");
     const parsed = parseJson(raw) as { apiKey?: unknown; apiSecret?: unknown };
     if (
       typeof parsed.apiKey !== "string" || !parsed.apiKey.trim() ||
       typeof parsed.apiSecret !== "string" || !parsed.apiSecret.trim()
     ) {
-      throw new UsageError(`нужен JSON {"apiKey":"…","apiSecret":"…"} с непустыми строками`);
+      throw new UsageError(`need JSON {"apiKey":"…","apiSecret":"…"} with non-empty strings`);
     }
     const path = saveBybitCreds({ apiKey: parsed.apiKey, apiSecret: parsed.apiSecret });
     out({ ok: true, path, mode: "600" });
@@ -543,9 +543,9 @@ async function runBybit(args: Args): Promise<number> {
   if (!info.creds) {
     throw new ApiError(
       401,
-      `ключ Bybit не найден. Попроси человека создать READ-ONLY ключ (Bybit → API Management, ` +
-        `без прав торговли/вывода/переводов) и передай: echo '{"apiKey":"…","apiSecret":"…"}' | nalog bybit key set ` +
-        `(файл ${keysFilePath()}, секция bybit, права 600). Либо BYBIT_API_KEY + BYBIT_API_SECRET.`,
+      `Bybit key not found. Ask the human for a READ-ONLY key (Bybit → API Management, ` +
+        `no trade/withdraw/transfer permissions) and pass: echo '{"apiKey":"…","apiSecret":"…"}' | nalog bybit key set ` +
+        `(file ${keysFilePath()}, bybit section, mode 600). Or BYBIT_API_KEY + BYBIT_API_SECRET.`,
       EXIT.auth,
     );
   }
@@ -564,7 +564,7 @@ async function runBybit(args: Args): Promise<number> {
     }
     const warnings: string[] = [];
     if (info.source === "file" && info.mode && info.mode !== "600") {
-      warnings.push(`права на ${info.path}: ${info.mode}, нужно 600`);
+      warnings.push(`mode of ${info.path}: ${info.mode}, need 600`);
     }
     out({
       ok: readOnlyOk && warnings.length === 0,
@@ -584,15 +584,15 @@ async function runBybit(args: Args): Promise<number> {
     const from = str(flags, "from");
     const to = str(flags, "to");
     if ((from && !to) || (!from && to)) {
-      throw new UsageError("--from и --to задаются вместе (ГГГГ-ММ-ДД) либо оба опускаются");
+      throw new UsageError("--from and --to must be set together (YYYY-MM-DD) or both omitted");
     }
     const maxPagesRaw = str(flags, "max-pages");
     let maxPages: number | undefined;
     if (maxPagesRaw !== undefined) {
       maxPages = Number(maxPagesRaw);
-      if (!Number.isInteger(maxPages) || maxPages < 1) throw new UsageError("--max-pages — целое >= 1");
+      if (!Number.isInteger(maxPages) || maxPages < 1) throw new UsageError("--max-pages must be an integer >= 1");
     }
-    // ключ обязан быть read-only — проверяем до любого запроса данных
+    // the key must be read-only — check before any data request
     await preflightReadOnly(creds, opts);
 
     let windows: Array<{ startTime?: number; endTime?: number }> = [{}];
@@ -638,7 +638,7 @@ async function runBybit(args: Args): Promise<number> {
     return EXIT.ok;
   }
 
-  throw new UsageError("команды: nalog bybit key set | doctor | trades | deposits | withdrawals");
+  throw new UsageError("commands: nalog bybit key set | doctor | trades | deposits | withdrawals");
 }
 
 async function runSafetrade(args: Args): Promise<number> {
@@ -647,16 +647,16 @@ async function runSafetrade(args: Args): Promise<number> {
 
   if (sub === "key") {
     if (args.positional[2] !== "set") {
-      throw new UsageError(`используй: echo '{"apiKey":"***","apiSecret":"…"}' | nalog safetrade key set`);
+      throw new UsageError(`use: echo '{"apiKey":"…","apiSecret":"…"}' | nalog safetrade key set`);
     }
     const raw = (await readStdin()).trim();
-    if (!raw) throw new UsageError("передай JSON с apiKey и apiSecret в stdin");
+    if (!raw) throw new UsageError("pass JSON with apiKey and apiSecret on stdin");
     const parsed = parseJson(raw) as { apiKey?: unknown; apiSecret?: unknown };
     if (
       typeof parsed.apiKey !== "string" || !parsed.apiKey.trim() ||
       typeof parsed.apiSecret !== "string" || !parsed.apiSecret.trim()
     ) {
-      throw new UsageError(`нужен JSON {"apiKey":"***","apiSecret":"…"} с непустыми строками`);
+      throw new UsageError(`need JSON {"apiKey":"…","apiSecret":"…"} with non-empty strings`);
     }
     const path = saveSafetradeCreds({ apiKey: parsed.apiKey, apiSecret: parsed.apiSecret });
     out({ ok: true, path, mode: "600" });
@@ -667,9 +667,9 @@ async function runSafetrade(args: Args): Promise<number> {
   if (!info.creds) {
     throw new ApiError(
       401,
-      `ключ SafeTrade не найден. Попроси человека создать ключ (safe.trade → настройки API, ` +
-        `нужен 2FA, минимальные права + IP-whitelist) и передай: echo '{"apiKey":"***","apiSecret":"…"}' | nalog safetrade key set ` +
-        `(файл ${keysFilePath()}, секция safetrade, права 600). Либо SAFETRADE_API_KEY + SAFETRADE_API_SECRET.`,
+      `SafeTrade key not found. Ask the human to create a key (safe.trade → API settings, ` +
+        `2FA required, minimal permissions + IP whitelist) and pass: echo '{"apiKey":"…","apiSecret":"…"}' | nalog safetrade key set ` +
+        `(file ${keysFilePath()}, safetrade section, mode 600). Or SAFETRADE_API_KEY + SAFETRADE_API_SECRET.`,
       EXIT.auth,
     );
   }
@@ -680,15 +680,15 @@ async function runSafetrade(args: Args): Promise<number> {
     const me = await safetradeGet<Record<string, unknown>>("/trade/account/members/me", {}, creds, opts);
     const warnings: string[] = [];
     if (info.source === "file" && info.mode && info.mode !== "600") {
-      warnings.push(`права на ${info.path}: ${info.mode}, нужно 600`);
+      warnings.push(`mode of ${info.path}: ${info.mode}, need 600`);
     }
     out({
       ok: warnings.length === 0,
       key: { source: info.source, path: info.path, mode: info.mode },
       me,
       readOnlyNote:
-        "У SafeTrade нет эндпоинта прав ключа; read-only гарантируется белым списком GET в коде. " +
-        "Проси у человека ключ с минимальными правами и IP-whitelist.",
+        "SafeTrade has no key-permissions endpoint; read-only is guaranteed by the GET allowlist in code. " +
+        "Ask the human for a key with minimal permissions and an IP whitelist.",
       warnings,
     });
     return warnings.length === 0 ? EXIT.ok : EXIT.data;
@@ -700,7 +700,7 @@ async function runSafetrade(args: Args): Promise<number> {
     let maxPages: number | undefined;
     if (maxPagesRaw !== undefined) {
       maxPages = Number(maxPagesRaw);
-      if (!Number.isInteger(maxPages) || maxPages < 1) throw new UsageError("--max-pages — целое >= 1");
+      if (!Number.isInteger(maxPages) || maxPages < 1) throw new UsageError("--max-pages must be an integer >= 1");
     }
     const limitRaw = str(flags, "limit");
     const limit = limitRaw ? clampInt(limitRaw, 1, 100) : 100;
@@ -732,7 +732,7 @@ async function runSafetrade(args: Args): Promise<number> {
     return EXIT.ok;
   }
 
-  throw new UsageError("команды: nalog safetrade key set | doctor | trades | deposits | withdrawals");
+  throw new UsageError("commands: nalog safetrade key set | doctor | trades | deposits | withdrawals");
 }
 
 async function runAnkr(args: Args): Promise<number> {
@@ -741,16 +741,16 @@ async function runAnkr(args: Args): Promise<number> {
 
   if (sub === "key") {
     if (args.positional[2] !== "set") {
-      throw new UsageError(`используй: echo '{"apiKey":"…"}' | nalog ankr key set (можно эндпоинт-URL)`);
+      throw new UsageError(`use: echo '{"apiKey":"…"}' | nalog ankr key set (an endpoint URL is also accepted)`);
     }
     const raw = (await readStdin()).trim();
-    if (!raw) throw new UsageError("передай ключ, эндпоинт-URL или JSON {apiKey|endpoint} в stdin");
+    if (!raw) throw new UsageError("pass a key, an endpoint URL, or JSON {apiKey|endpoint} on stdin");
     let key: string;
     if (raw.startsWith("{")) {
       const parsed = parseJson(raw) as { apiKey?: unknown; endpoint?: unknown };
       const v = typeof parsed.apiKey === "string" && parsed.apiKey.trim() ? parsed.apiKey
         : typeof parsed.endpoint === "string" && parsed.endpoint.trim() ? parsed.endpoint : null;
-      if (!v) throw new UsageError(`нужен JSON {"apiKey":"…"} или {"endpoint":"https://rpc.ankr.com/…/<key>"}`);
+      if (!v) throw new UsageError(`need JSON {"apiKey":"…"} or {"endpoint":"https://rpc.ankr.com/…/<key>"}`);
       key = extractAnkrKey(v);
     } else {
       key = extractAnkrKey(raw);
@@ -764,8 +764,8 @@ async function runAnkr(args: Args): Promise<number> {
   if (!info.key) {
     throw new ApiError(
       401,
-      `Ankr API-ключ не найден. Создай бесплатный на https://www.ankr.com/rpc/ и передай: ` +
-        `echo '{"apiKey":"…"}' | nalog ankr key set (файл ${keysFilePath()}, секция ankr, права 600). Либо ANKR_API_KEY.`,
+      `Ankr API key not found. Create a free key at https://www.ankr.com/rpc/ and pass: ` +
+        `echo '{"apiKey":"…"}' | nalog ankr key set (file ${keysFilePath()}, ankr section, mode 600). Or ANKR_API_KEY.`,
       EXIT.auth,
     );
   }
@@ -784,7 +784,7 @@ async function runAnkr(args: Args): Promise<number> {
     const bn = await ankrCall<string>("eth_blockNumber", [], apiKey, opts);
     const warnings: string[] = [];
     if (info.source === "file" && info.mode && info.mode !== "600") {
-      warnings.push(`права на ${info.path}: ${info.mode}, нужно 600`);
+      warnings.push(`mode of ${info.path}: ${info.mode}, need 600`);
     }
     out({
       ok: warnings.length === 0,
@@ -800,7 +800,7 @@ async function runAnkr(args: Args): Promise<number> {
 
   if (sub === "balance") {
     const address = str(flags, "address");
-    if (!address) throw new UsageError("нужен --address 0x…");
+    if (!address) throw new UsageError("need --address 0x…");
     assertAddress(address);
     out(await getBalance(address, apiKey, { ...opts, native: flags.has("native"), token: str(flags, "token") }));
     return EXIT.ok;
@@ -808,14 +808,14 @@ async function runAnkr(args: Args): Promise<number> {
 
   if (sub === "transfers") {
     const address = str(flags, "address");
-    if (!address) throw new UsageError("нужен --address 0x…");
+    if (!address) throw new UsageError("need --address 0x…");
     assertAddress(address);
     const direction = (str(flags, "direction") ?? "in") as "in" | "out" | "all";
     const num = (name: string): number | undefined => {
       const v = str(flags, name);
       if (v === undefined) return undefined;
       const n = Number(v);
-      if (!Number.isInteger(n) || n < 0) throw new UsageError(`--${name} — целое >= 0`);
+      if (!Number.isInteger(n) || n < 0) throw new UsageError(`--${name} must be an integer >= 0`);
       return n;
     };
     out(await getTransfers(address, apiKey, {
@@ -830,12 +830,12 @@ async function runAnkr(args: Args): Promise<number> {
     return EXIT.ok;
   }
 
-  throw new UsageError("команды: nalog ankr key set | doctor | balance | transfers");
+  throw new UsageError("commands: nalog ankr key set | doctor | balance | transfers");
 }
 
 function validateCallBody(body: unknown): unknown {
   if (typeof body !== "object" || body === null) {
-    throw new UsageError("тело должно быть JSON-объектом");
+    throw new UsageError("body must be a JSON object");
   }
   return body;
 }

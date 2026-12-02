@@ -1,17 +1,17 @@
 /**
- * Bybit — первая биржевая интеграция. ТОЛЬКО ЧТЕНИЕ.
+ * Bybit — first exchange integration. READ-ONLY.
  *
- * Что умеет: история сделок (execution/list), история вводов (deposit/query-record),
- * история выводов (withdraw/query-record) и проверка ключа (user/query-api).
- * Чего НЕ умеет и не будет уметь: торговать, выводить, переводить. В коде нет
- * ни одного POST-пути — белый список ниже это гарантирует структурно.
+ * What it does: trade history (execution/list), deposits (deposit/query-record),
+ * withdrawals (withdraw/query-record), and a key check (user/query-api).
+ * What it cannot do and will not do: trade, withdraw, transfer. There is no
+ * POST path in the code — the allowlist below guarantees that structurally.
  *
- * Ключ просим у человека ТОЛЬКО read-only (без прав торговли/вывода/переводов).
- * Каждая команда данных сначала проверяет ключ через query-api и отказывает,
- * если ключ не read-only или имеет любые права записи.
+ * Ask the human for a READ-ONLY key only (no trade/withdraw/transfer permissions).
+ * Every data command checks the key via query-api first and refuses if the key
+ * is not read-only or has any write permission.
  *
- * Бизнес-логики здесь нет: курсы, FIFO, налоги и остатки считает сервер
- * бухгалтерии. Этот модуль — тонкий транспорт: подпись, страницы, окна дат.
+ * No business logic here: rates, FIFO, taxes, and balances are computed by the
+ * accounting server. This module is a thin transport: signature, pages, date windows.
  */
 import { createHmac } from "node:crypto";
 import { ApiError, EXIT, UsageError, exitForStatus } from "../../src/errors.js";
@@ -20,7 +20,7 @@ export const BYBIT_BASE = "https://api.bybit.com";
 export const RECV_WINDOW = "5000";
 const DAY_MS = 86_400_000;
 
-/** Жёсткий белый список: только эти GET-пути. Всё остальное — отказ. */
+/** Hard allowlist: only these GET paths. Anything else is refused. */
 export const READ_PATHS = [
   "/v5/user/query-api",
   "/v5/execution/list",
@@ -50,7 +50,7 @@ export function bybitBaseUrl(override?: string): string {
   return raw.replace(/\/+$/, "");
 }
 
-/** Подпись GET: HMAC_SHA256(timestamp + apiKey + recvWindow + queryString), lowercase hex. */
+/** GET signature: HMAC_SHA256(timestamp + apiKey + recvWindow + queryString), lowercase hex. */
 export function signRequest(
   timestamp: string,
   apiKey: string,
@@ -70,15 +70,15 @@ export function buildQuery(params: Record<string, string | number | undefined>):
     .join("&");
 }
 
-/** Bybit retCode → код выхода. Текст retMsg отдаём как есть. */
+/** Bybit retCode to an exit code. retMsg is passed through as-is. */
 export function exitForRetCode(retCode: number): number {
-  // неверный ключ / подпись / права / IP / истёкший ключ
+  // bad key / signature / permissions / IP / expired key
   if ([10003, 10004, 10005, 10007, 10010, 10024, 33004].includes(retCode)) return EXIT.auth;
-  // лимиты
+  // rate limits
   if ([10006, 10018].includes(retCode)) return EXIT.rate;
-  // ошибка параметров запроса
+  // bad request parameters
   if (retCode === 10001) return EXIT.data;
-  // всё прочее (включая 10002 timestamp expired, 10016 service error) — внутренняя
+  // everything else (including 10002 timestamp expired, 10016 service error) is internal
   return EXIT.internal;
 }
 
@@ -97,8 +97,8 @@ export async function bybitGet<T = unknown>(
 ): Promise<T> {
   if (!READ_SET.has(path)) {
     throw new UsageError(
-      `Bybit-интеграция только для чтения: путь «${path}» не разрешён. ` +
-        `Разрешены только: ${READ_PATHS.join(", ")}. Торговать/выводить этот код не умеет.`,
+      `Bybit integration is read-only: path "${path}" is not allowed. ` +
+        `Allowed only: ${READ_PATHS.join(", ")}. This code cannot trade or withdraw.`,
     );
   }
   const fetchImpl = opts.fetchImpl ?? fetch;
@@ -134,7 +134,7 @@ export async function bybitGet<T = unknown>(
         await sleep(500 * attempt);
         continue;
       }
-      throw new ApiError(0, `Bybit: сеть недоступна (${lastErr})`, EXIT.unknown);
+      throw new ApiError(0, `Bybit: network unavailable (${lastErr})`, EXIT.unknown);
     }
 
     if (res.status === 429 && attempt < maxAttempts) {
@@ -159,8 +159,8 @@ export async function bybitGet<T = unknown>(
     if (res.status === 403) {
       throw new ApiError(
         403,
-        "Bybit вернул 403: IP в запрещённой локации (US/материковый Китай) либо ключ без доступа. " +
-          "Нужен выход в поддерживаемой стране и корректный read-only ключ.",
+        "Bybit returned 403: the IP is in a blocked location (US or mainland China), or the key has no access. " +
+          "Need an egress in a supported country and a valid read-only key.",
         EXIT.auth,
       );
     }
@@ -175,13 +175,13 @@ export async function bybitGet<T = unknown>(
     if (retCode !== 0) {
       throw new ApiError(
         res.status,
-        `Bybit retCode ${retCode}: ${data?.retMsg ?? "неизвестная ошибка"}`,
+        `Bybit retCode ${retCode}: ${data?.retMsg ?? "unknown error"}`,
         exitForRetCode(Number(retCode)),
       );
     }
     return data?.result as T;
   }
-  throw new ApiError(0, lastErr || "Bybit: запрос не выполнен", EXIT.internal);
+  throw new ApiError(0, lastErr || "Bybit: request was not completed", EXIT.internal);
 }
 
 export interface KeyInfoResult {
@@ -194,16 +194,16 @@ export interface KeyInfoResult {
 }
 
 /**
- * Ключ обязан быть read-only (readOnly=1) и БЕЗ каких-либо прав записи.
- * Bybit «Read-Only» ключ не даёт выбрать права — все массивы permissions пусты.
- * Если есть хоть одно право (торговля/вывод/перевод) — отказываем.
+ * The key must be read-only (readOnly=1) and have NO write permissions.
+ * A Bybit Read-Only key does not let you pick permissions — every permissions array is empty.
+ * If any permission exists (trade/withdraw/transfer), refuse.
  */
 export function assertReadOnly(info: KeyInfoResult): void {
   if (info.readOnly !== 1) {
     throw new ApiError(
       403,
-      "Ключ Bybit НЕ read-only (readOnly=0). Интеграция работает только с ключами без прав записи. " +
-        "Создай в Bybit → API Management ключ типа Read-Only и передай его.",
+      "The Bybit key is NOT read-only (readOnly=0). The integration works only with keys that have no write permissions. " +
+        "Create a Read-Only key in Bybit, API Management, and pass it.",
       EXIT.auth,
     );
   }
@@ -215,14 +215,14 @@ export function assertReadOnly(info: KeyInfoResult): void {
   if (granted.length > 0) {
     throw new ApiError(
       403,
-      `Ключ Bybit помечен read-only, но имеет права: ${granted.join("; ")}. ` +
-        "Нужен ключ БЕЗ прав торговли/вывода/переводов. Создай чистый Read-Only ключ.",
+      `The Bybit key is marked read-only but has permissions: ${granted.join("; ")}. ` +
+        "Need a key with NO trade, withdraw, or transfer permissions. Create a clean Read-Only key.",
       EXIT.auth,
     );
   }
 }
 
-/** Проверка ключа перед любой командой данных. Один вызов query-api на команду. */
+/** Key check before any data command. One query-api call per command. */
 export async function preflightReadOnly(
   creds: BybitCreds,
   opts: BybitGetOptions = {},
@@ -243,7 +243,7 @@ export interface PagedRows {
   truncated: boolean;
 }
 
-/** Cursor-пагинация: тянем все страницы до пустого nextPageCursor или до maxPages. */
+/** Cursor pagination: pull pages until nextPageCursor is empty or maxPages is hit. */
 export async function fetchAllRows(
   path: string,
   params: Record<string, string | number | undefined>,
@@ -274,10 +274,10 @@ export async function fetchAllRows(
 
 export function parseDate(s: string): number {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) {
-    throw new UsageError(`дата должна быть ГГГГ-ММ-ДД, получено: ${s}`);
+    throw new UsageError(`date must be YYYY-MM-DD, got: ${s}`);
   }
   const t = Date.parse(`${s}T00:00:00Z`);
-  if (!Number.isFinite(t)) throw new UsageError(`невалидная дата: ${s}`);
+  if (!Number.isFinite(t)) throw new UsageError(`invalid date: ${s}`);
   return t;
 }
 
@@ -287,12 +287,12 @@ export interface Window {
 }
 
 /**
- * Разбивает диапазон на окна не длиннее maxSpanMs.
- * Сделки: endTime-startTime <= 7 дней. Вводы/выводы: < 30 дней (берём 29 с запасом).
- * Это транспортная нарезка под лимиты API, не бизнес-логика.
+ * Split a range into windows no longer than maxSpanMs.
+ * Trades: endTime-startTime <= 7 days. Deposits/withdrawals: < 30 days (use 29 as margin).
+ * This is transport chunking for API limits, not business logic.
  */
 export function chunkWindows(from: number, to: number, maxSpanMs: number): Window[] {
-  if (to < from) throw new UsageError("--to раньше --from");
+  if (to < from) throw new UsageError("--to is earlier than --from");
   const out: Window[] = [];
   let start = from;
   for (;;) {
@@ -312,14 +312,14 @@ export type TradeCategory = (typeof TRADE_CATEGORIES)[number];
 
 export function assertCategory(c: string): TradeCategory {
   if (!(TRADE_CATEGORIES as readonly string[]).includes(c)) {
-    throw new UsageError(`--category должен быть одним из: ${TRADE_CATEGORIES.join(", ")}`);
+    throw new UsageError(`--category must be one of: ${TRADE_CATEGORIES.join(", ")}`);
   }
   return c as TradeCategory;
 }
 
 export function assertWithdrawType(v: string): number {
   if (!["0", "1", "2"].includes(v)) {
-    throw new UsageError("--withdraw-type: 0 (on-chain), 1 (off-chain), 2 (все)");
+    throw new UsageError("--withdraw-type: 0 (on-chain), 1 (off-chain), 2 (all)");
   }
   return Number(v);
 }

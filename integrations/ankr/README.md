@@ -1,102 +1,102 @@
-# Ankr RPC — блокчейн-интеграция (ТОЛЬКО ЧТЕНИЕ)
+# Ankr RPC — chain integration (READ-ONLY)
 
-Часть пакета `nalog-miner-skill`. Бухгалтерия — корневой [`SKILL.md`](../../SKILL.md);
-этот файл — только про Ankr RPC (https://www.ankr.com/rpc/).
+Part of the `nalog-miner-skill` package. Accounting rules live in the root [`SKILL.md`](../../SKILL.md);
+this file is only about Ankr RPC (https://www.ankr.com/rpc/).
 
-> Интеграция **не может двигать средства**: белый список read-only JSON-RPC
-> методов, методов отправки транзакций в коде нет. Приватный ключ кошелька
-> интеграция НЕ хранит и ничего не подписывает. **Ankr API-key ≠ ключ кошелька.**
+> The integration **cannot move funds**: a read-only JSON-RPC method allowlist,
+> and no send-transaction methods in the code. The integration does NOT store a
+> wallet private key and signs nothing. **An Ankr API key is not a wallet key.**
 
-## Что умеет
+## What it does
 
-- Баланс адреса: нативный (BNB/ETH) и токен (по умолчанию USDT BEP20 в BSC).
-- Входящие/исходящие переводы токена по событию `Transfer` (`eth_getLogs`):
-  что пришло на адрес, сколько, в какой транзакции.
-- `chainId`, последний блок — для проверки ключа и цепочки.
+- Address balance: native (BNB/ETH) and a token (default USDT BEP20 on BSC).
+- Incoming/outgoing token transfers via the `Transfer` event (`eth_getLogs`):
+  what arrived at the address, how much, in which transaction.
+- `chainId` and the latest block — to check the key and the chain.
 
-Зачем: после вывода с биржи (Bybit → USDT BEP20) отследить, что фактически
-пришло на кошелёк, и записать факт в бухгалтерию с txid транзакции.
+Why: after an exchange withdrawal (Bybit → USDT BEP20), see what actually
+arrived at the wallet and record the fact in the journal with the transaction txid.
 
-## Ключ (обязателен)
+## Key (required)
 
-Публичный доступ Ankr закрыт: без ключа любой вызов → `-32000 Unauthorized`.
-**Бесплатный ключ**: https://www.ankr.com/rpc/ (создать аккаунт → API key).
-Эндпоинт: `https://rpc.ankr.com/<chain>/<key>`, chain по умолчанию `bsc`.
+Ankr public access is closed: any call without a key returns `-32000 Unauthorized`.
+**The key is free**: https://www.ankr.com/rpc/ (create an account → API key).
+Endpoint: `https://rpc.ankr.com/<chain>/<key>`, default chain `bsc`.
 
 ```bash
-# Дашборд Ankr выдаёт эндпоинт-URL с зашитым ключом — key set принимает его как есть:
+# The Ankr dashboard hands you an endpoint URL with the key embedded — key set accepts it as-is:
 echo '{"endpoint":"https://rpc.ankr.com/multichain/<key>"}' | nalog ankr key set
-# либо голый ключ/URL: echo '{"apiKey":"…"}' | nalog ankr key set
-nalog ankr doctor                            # chainId (bsc=56) + последний блок
+# or a bare key/URL: echo '{"apiKey":"…"}' | nalog ankr key set
+nalog ankr doctor                            # chainId (bsc=56) + latest block
 ```
 
-Ключ из URL автоматически извлекается (последний сегмент пути). Тот же ключ
-работает на per-chain путях `rpc.ankr.com/<chain>/<key>` — проверено живьём;
-интеграция использует именно их (bsc по умолчанию).
+The key is extracted from the URL automatically (last path segment). The same key
+works on per-chain paths `rpc.ankr.com/<chain>/<key>` — verified live;
+the integration uses those (bsc by default).
 
-Ключ живёт в едином файле всех сервисов `~/.config/nalog/keys.json` (600),
-секция `ankr`. Альтернатива — `ANKR_API_KEY`. Не класть в репо/аргументы/логи.
+The key lives in the shared file `~/.config/nalog/keys.json` (600), section
+`ankr`. Alternative: `ANKR_API_KEY`. Do not put it in the repo, arguments, or logs.
 
-## Команды
+## Commands
 
 ```bash
-nalog ankr balance --address 0x…                          # USDT BEP20 (дефолтный токен)
+nalog ankr balance --address 0x…                          # USDT BEP20 (default token)
 nalog ankr balance --address 0x… --native                 # BNB
 nalog ankr balance --address 0x… --token 0x… [--chain bsc]
-nalog ankr transfers --address 0x…                        # входящие USDT, последние 10000 блоков
+nalog ankr transfers --address 0x…                        # incoming USDT, last 10000 blocks
 nalog ankr transfers --address 0x… --direction out|all [--token 0x…]
 nalog ankr transfers --address 0x… --from-block N --to-block N [--max-chunks N]
 ```
 
-- `transfers`: `--direction in` (дефолт) — что пришло НА адрес; `out` — что
-  ушло; `all` — оба. Диапазон: `--blocks N` (дефолт 10000, от последнего блока)
-  либо точный `--from-block/--to-block`. Нарезка по 5000 блоков на запрос,
-  предохранитель `--max-chunks` (дефолт 20), `truncated:true` — диапазон не
-  дочитан, сузь его.
-- Дефолтный токен — канонический **USDT (BEP20) в BSC**:
-  `0x55d398326f99059fF775485246999027B3197955`. **Decimals = 18** (не 6, как
-  в Ethereum/Tron). `balance` читает `symbol()`/`decimals()` у контракта —
-  самопроверка: если адрес токена неверный, symbol покажет другой.
-- Вывод: `{chain, address, token:{contract,symbol,decimals}, direction, count,
-  chunks, truncated, rows}`; строка перевода: `{from, to, value (base units),
+- `transfers`: `--direction in` (default) — what arrived AT the address; `out` —
+  what left; `all` — both. Range: `--blocks N` (default 10000, back from the latest
+  block) or an exact `--from-block`/`--to-block`. Split into 5000-block requests,
+  fuse `--max-chunks` (default 20); `truncated:true` — the range was not fully
+  read, narrow it.
+- Default token is canonical **USDT (BEP20) on BSC**:
+  `0x55d398326f99059fF775485246999027B3197955`. **Decimals = 18** (not 6, as on
+  Ethereum/Tron). `balance` reads `symbol()`/`decimals()` from the contract —
+  a self-check: a wrong token address shows a different symbol.
+- Output: `{chain, address, token:{contract,symbol,decimals}, direction, count,
+  chunks, truncated, rows}`; a transfer row: `{from, to, value (base units),
   valueDecimal, contract, txHash, blockNumber, logIndex}`.
 
 ## TORPC (token-efficient JSON-RPC)
 
-Ankr поддерживает слой сжатия ответов (https://www.ankr.com/docs/agentic-rpc/torpc/):
-заголовок `Accept-Token-Tier: 0|1|2`, ответ `Token-Tier: <применённый>`.
-Tier не гарантирован (бюджет сжатия) — читай фактический заголовок ответа.
+Ankr supports a response-compression layer (https://www.ankr.com/docs/agentic-rpc/torpc/):
+request header `Accept-Token-Tier: 0|1|2`, response `Token-Tier: <applied>`.
+The tier is not guaranteed (compression budget) — read the actual response header.
 
-**Дефолт интеграции — tier 0** (сырой стандартный JSON-RPC): у `eth_getLogs`
-гарантированно есть `transactionHash`/`blockNumber` — они нужны для txid в
-бухгалтерии; событие Transfer декодируем сами (topics/data). Tier 2
-«схлопывает» логи и может терять поля — `--tier 2` только после живой проверки
-формы ответа. Нормализация понимает обе формы (сырую и декодированную `args`).
+**The integration default is tier 0** (raw standard JSON-RPC): `eth_getLogs`
+is guaranteed to include `transactionHash`/`blockNumber` — needed for the journal
+txid; the Transfer event is decoded locally (topics/data). Tier 2 collapses logs
+and can drop fields — use `--tier 2` only after a live check of the response shape.
+Normalization understands both shapes (raw and decoded `args`).
 
-Суммы в ответе — сырые base units; `valueDecimal` применяет decimals токена
-(чистая арифметика единиц, не бизнес-логика). Курсы/налоги считает сервер
-бухгалтерии.
+Amounts in the response are raw base units; `valueDecimal` applies the token
+decimals (unit arithmetic only, not business logic). Rates and taxes are computed
+by the accounting server.
 
-## Как переносить факты в бухгалтерию
+## How to turn facts into journal rows
 
-Входящий перевод USDT на твой адрес = завершённый вывод с биржи. Записывай
-через `nalog add journal` (корневой SKILL.md, раздел 5): `type:"transfer"`
-С биржи НА кошелёк, `quantity` = `valueDecimal` (строкой), `txid` = `txHash`.
-Дата операции: бери `completed_at` вывода из биржевой интеграции
-(Bybit/SafeTrade) — строки переводов несут `blockNumber`, но не timestamp;
-при необходимости дату блока можно получить обозревателем. Перед записью —
-`nalog balances` и `nalog periods` (закрытый период не трогаем).
+An incoming USDT transfer to your address is a completed exchange withdrawal.
+Record it with `nalog add journal` (root SKILL.md, section 5): `type:"transfer"`
+FROM the exchange TO the wallet, `quantity` = `valueDecimal` (as a string),
+`txid` = `txHash`. Operation date: take `completed_at` of the withdrawal from
+the exchange integration (Bybit/SafeTrade) — transfer rows carry `blockNumber`,
+not a timestamp; if needed, a block date can be read from an explorer. Before
+writing — `nalog balances` and `nalog periods` (do not touch a closed period).
 
-## Ошибки
+## Errors
 
-- `-32000 Unauthorized / API key` → код 3: ключ неверен/не задан.
-- HTTP 429 → код 4, CLI уважает `Retry-After`.
-- `-32602` невалидные параметры → код 2; `-32601` метод не поддерживается → код 6.
-- Гео-блокировки не наблюдалось: зондирование достигало эндпоинта (ошибка была
-  auth, не geo-403). Трафик хоста идёт через туннель — выход стабильный.
+- `-32000 Unauthorized / API key` → exit 3: key is wrong or missing.
+- HTTP 429 → exit 4, the CLI honors `Retry-After`.
+- `-32602` invalid params → exit 2; `-32601` method not supported → exit 6.
+- No geo-block was observed: probes reached the endpoint (the error was auth,
+  not geo-403). Host traffic goes through a tunnel — egress is stable.
 
-## Код и тесты
+## Code and tests
 
-`ankr.ts` — транспорт: белый список методов, TORPC-негоциация, декодирование
-Transfer/hex/decimals, нарезка блоков. `ankr.test.mjs` — тесты (моки, без сети).
-Бизнес-логики нет.
+`ankr.ts` — transport: method allowlist, TORPC negotiation, Transfer/hex/decimals
+decoding, block chunking. `ankr.test.mjs` — tests (mocks, no network).
+No business logic.

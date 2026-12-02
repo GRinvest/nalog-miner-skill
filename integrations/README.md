@@ -1,25 +1,25 @@
-# Интеграции сервисов
+# Service integrations
 
-Каждая интеграция — отдельный сервис в своей папке `integrations/<сервис>/`:
+Each integration is a separate service in its own folder `integrations/<service>/`:
 
-- `README.md` — самодостаточная инструкция для агента по этому сервису;
-- `<сервис>.ts` — код (транспорт, без бизнес-логики);
-- `<сервис>.test.mjs` — тесты.
+- `README.md` — a self-contained instruction for the agent for that service;
+- `<service>.ts` — code (transport only, no business logic);
+- `<service>.test.mjs` — tests.
 
-Корневой [`SKILL.md`](../SKILL.md) описывает только бухгалтерию и ссылается
-сюда. Не дописывай контент интеграций в корневой навык — сервисов будут сотни.
+The root [`SKILL.md`](../SKILL.md) describes only the accounting app and links
+here. Do not add integration content to the root skill — there will be hundreds of services.
 
-## Каталог
+## Catalog
 
-| Сервис | Статус | Что умеет | README |
+| Service | Status | What it does | README |
 |---|---|---|---|
-| Bybit | готово | только чтение: история сделок, вводов, выводов; ключ строго read-only | [bybit/README.md](bybit/README.md) |
-| SafeTrade | готово | только чтение: история сделок, вводов, выводов; белый список GET, ключ с минимальными правами | [safetrade/README.md](safetrade/README.md) |
-| Ankr RPC | готово | блокчейн, только чтение: баланс адреса (нативный/токен), входящие/исходящие переводы; BSC, USDT BEP20 | [ankr/README.md](ankr/README.md) |
+| Bybit | ready | read-only: trade, deposit, and withdrawal history; key must be strictly read-only | [bybit/README.md](bybit/README.md) |
+| SafeTrade | ready | read-only: trade, deposit, and withdrawal history; GET allowlist, key with minimal permissions | [safetrade/README.md](safetrade/README.md) |
+| Ankr RPC | ready | chain, read-only: address balance (native/token), incoming/outgoing transfers; BSC, USDT BEP20 | [ankr/README.md](ankr/README.md) |
 
-## Ключи — один файл на все сервисы
+## Keys — one file for every service
 
-`~/.config/nalog/keys.json` (права 600), секция на сервис:
+`~/.config/nalog/keys.json` (mode 600), one section per service:
 
 ```json
 {
@@ -28,17 +28,17 @@
 }
 ```
 
-По мере добавления интеграций секции добавляются в тот же файл.
-`nalog keys` — какие сервисы настроены (без значений). Легаси-файлы
-`api.key`/`bybit.json` читаются как fallback и поглощаются в `keys.json`
-при записи. Ключи никогда не попадают в репозиторий.
+As integrations are added, sections are added to the same file.
+`nalog keys` lists configured services (no values). Legacy files
+`api.key` / `bybit.json` are read as a fallback and absorbed into `keys.json`
+on write. Keys never go into the repository.
 
-## Как добавить новую интеграцию
+## How to add a new integration
 
-1. Папка `integrations/<сервис>/`: README.md, код, тесты.
-2. Команды — в тот же CLI `nalog` (подкоманда `<сервис>`), ключи — секция
-   в `keys.json`.
-3. Ссылка в каталоге выше и в таблице раздела 8 корневого SKILL.md.
-4. По умолчанию только чтение; write-операции — лишь по явному запросу
-   человека и с отдельным одобрением.
-5. Бизнес-логики в интеграции нет: курсы/FIFO/налоги считает сервер бухгалтерии.
+1. Folder `integrations/<service>/`: README.md, code, tests.
+2. Commands go into the same `nalog` CLI (subcommand `<service>`); keys go into a
+   section of `keys.json`.
+3. A link in the catalog above and in the section 8 table of the root SKILL.md.
+4. Read-only by default; write operations only on an explicit request from the
+   human and with a separate approval.
+5. No business logic in the integration: rates, FIFO, and taxes are computed by the accounting server.

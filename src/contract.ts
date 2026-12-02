@@ -1,7 +1,7 @@
 /**
- * Контракт берётся из api/openapi.json — снимка, снятого с прода.
- * Никаких продублированных вручную списков полей: валидация читает схему,
- * поэтому расхождение «CLI vs API» ловится сразу, а не в проде.
+ * The contract comes from api/openapi.json — a snapshot taken from production.
+ * No hand-copied field lists: validation reads the schema, so a CLI-vs-API
+ * mismatch is caught here, not in production.
  */
 import { readFileSync } from "node:fs";
 import { UsageError } from "./errors.js";
@@ -62,7 +62,7 @@ export function resourceNames(): string[] {
 export function resource(name: string): ResourceSpec {
   const r = RESOURCES[name];
   if (!r) {
-    throw new UsageError(`неизвестный ресурс «${name}». Доступны: ${resourceNames().join(", ")}`);
+    throw new UsageError(`unknown resource "${name}". Available: ${resourceNames().join(", ")}`);
   }
   return r;
 }
@@ -70,34 +70,34 @@ export function resource(name: string): ResourceSpec {
 export function assertMethod(name: string, method: string): ResourceSpec {
   const r = resource(name);
   if (!r.methods.includes(method)) {
-    throw new UsageError(`ресурс «${name}» не поддерживает ${method}. Доступны: ${r.methods.join(", ")}`);
+    throw new UsageError(`resource "${name}" does not support ${method}. Available: ${r.methods.join(", ")}`);
   }
   return r;
 }
 
 export function parseId(raw: string | undefined): number {
   if (!raw || !/^\d+$/.test(raw) || Number(raw) < 1) {
-    throw new UsageError(`нужен числовой id (>0), получено: ${raw ?? "ничего"}`);
+    throw new UsageError(`need a numeric id (>0), got: ${raw ?? "nothing"}`);
   }
   return Number(raw);
 }
 
-/** Проверяет тело по схеме контракта: обязательные поля, типы, перечисления, лишние ключи. */
+/** Validates a body against the contract schema: required fields, types, enums, extra keys. */
 export function validateDraft(resourceName: string, body: unknown): Record<string, unknown> {
   const r = resource(resourceName);
-  if (!r.draft) throw new UsageError(`ресурс «${resourceName}» не принимает тело запроса`);
+  if (!r.draft) throw new UsageError(`resource "${resourceName}" does not accept a request body`);
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
-    throw new UsageError("тело должно быть JSON-объектом");
+    throw new UsageError("body must be a JSON object");
   }
   const schema = spec().components.schemas[r.draft];
-  if (!schema) throw new UsageError(`в контракте нет схемы ${r.draft}`);
+  if (!schema) throw new UsageError(`contract has no schema ${r.draft}`);
   const props = schema.properties ?? {};
   const input = body as Record<string, unknown>;
 
   const extra = Object.keys(input).filter((k) => !(k in props));
   if (extra.length > 0) {
     throw new UsageError(
-      `неизвестные поля: ${extra.join(", ")}. Допустимы: ${Object.keys(props).join(", ")}`,
+      `unknown fields: ${extra.join(", ")}. Allowed: ${Object.keys(props).join(", ")}`,
     );
   }
 
@@ -106,7 +106,7 @@ export function validateDraft(resourceName: string, body: unknown): Record<strin
     return v === undefined || v === null || v === "";
   });
   if (missing.length > 0) {
-    throw new UsageError(`не хватает обязательных полей: ${missing.join(", ")}`);
+    throw new UsageError(`missing required fields: ${missing.join(", ")}`);
   }
 
   for (const [k, v] of Object.entries(input)) {
@@ -114,14 +114,14 @@ export function validateDraft(resourceName: string, body: unknown): Record<strin
     const p = props[k];
     if (!p) continue;
     if (p.enum && !p.enum.includes(v)) {
-      throw new UsageError(`поле ${k}: допустимы ${p.enum.join(" | ")}, получено ${JSON.stringify(v)}`);
+      throw new UsageError(`field ${k}: allowed ${p.enum.join(" | ")}, got ${JSON.stringify(v)}`);
     }
     if (p.type === "string" && typeof v !== "string") {
-      const hint = typeof v === "number" ? ' — суммы и количества передаются строками, например "32.5"' : "";
-      throw new UsageError(`поле ${k} должно быть строкой${hint}`);
+      const hint = typeof v === "number" ? ' — amounts and quantities are strings, for example "32.5"' : "";
+      throw new UsageError(`field ${k} must be a string${hint}`);
     }
     if (p.type === "integer" && (typeof v !== "number" || !Number.isInteger(v))) {
-      throw new UsageError(`поле ${k} должно быть целым числом`);
+      throw new UsageError(`field ${k} must be an integer`);
     }
   }
   return input;

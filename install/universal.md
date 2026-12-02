@@ -1,6 +1,6 @@
-# Универсальная установка (любой харнесс)
+# Universal install (any harness)
 
-Нужен Node >= 20. Всё остальное — три шага.
+Node >= 20 is required. Everything else is three steps.
 
 ## 1. CLI
 
@@ -9,48 +9,48 @@ npm i -g github:GRinvest/nalog-miner-skill
 nalog version
 ```
 
-Если глобальная установка недоступна:
+If a global install is not available:
 
 ```bash
 git clone https://github.com/GRinvest/nalog-miner-skill.git
 cd nalog-miner-skill && npm install
-node dist/cli.js doctor      # все команды в этом виде
+node dist/src/cli.js doctor      # every command in this form
 ```
 
-## 2. Ключ
+## 2. Key
 
-Человек создаёт ключ в кабинете: Настройки → API (`cb_live_…`).
+The human creates the key in the cabinet: Settings → API (`cb_live_…`).
 
 ```bash
-printf '%s' "$KEY" | nalog key set     # ~/.config/nalog/keys.json (секция nalog), права 600
+printf '%s' "$KEY" | nalog key set     # ~/.config/nalog/keys.json (nalog section), mode 600
 nalog doctor
 ```
 
-Ключ не кладётся в репозиторий, в аргументы команд и в логи.
-Альтернатива файлу — переменная `NALOG_API_KEY`.
+Do not put the key in the repository, command arguments, or logs.
+Alternative to the file: the `NALOG_API_KEY` variable.
 
-## 3. Навык в контекст агента
+## 3. Skill in the agent context
 
-Отдай агенту `SKILL.md` любым способом, который умеет харнесс:
+Give the agent `SKILL.md` by whatever method the harness supports:
 
-- каталог навыков (`skills/<name>/SKILL.md`);
-- файл инструкций проекта (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`) — ссылкой на навык;
-- просто вложение в первый запрос.
+- a skills directory (`skills/<name>/SKILL.md`);
+- a project instruction file (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`) — a link to the skill;
+- just an attachment on the first request.
 
-Обязательная формулировка для агента:
+Required wording for the agent:
 
-> Учёт майнинга: читай `SKILL.md` и работай командами `nalog …`.
-> Свой HTTP-клиент и `curl` не пиши.
+> Mining accounting: read `SKILL.md` and work with `nalog …` commands.
+> Do not write your own HTTP client or use `curl`.
 
-## Проверка
+## Check
 
-Попроси агента показать остатки. Он должен выполнить `nalog balances`.
-Если агент пишет свой запрос — навык не подхватился или `nalog` не на PATH
-в том окружении, где агент вызывает команды.
+Ask the agent to show balances. It must run `nalog balances`.
+If the agent writes its own request, the skill was not picked up, or `nalog` is not on PATH
+in the environment where the agent runs commands.
 
-## Обновление
+## Update
 
 ```bash
 npm i -g github:GRinvest/nalog-miner-skill
-nalog doctor        # скажет, если навык отстал от версии API
+nalog doctor        # reports if the skill is behind the API version
 ```

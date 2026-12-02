@@ -1,5 +1,5 @@
-# CI навыка: тесты в чистом окружении + сверка контракта с живым продом.
-# Секреты не нужны: репозиторий публичный, GitHub-hosted runners бесплатны.
+# Skill CI: tests in a clean environment + contract check against live production.
+# No secrets: the repository is public, GitHub-hosted runners are free.
 name: CI
 
 on:
@@ -7,7 +7,7 @@ on:
     branches: [main]
   pull_request:
   schedule:
-    - cron: "0 3 * * *" # ежедневно 03:00 UTC (10:00 Красноярск): только дрейф контракта
+    - cron: "0 3 * * *" # daily 03:00 UTC (10:00 Asia/Krasnoyarsk): contract drift only
   workflow_dispatch:
 
 permissions:
@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Сборка + 111 тестов на всех поддерживаемых мажорах Node (engines: >=20).
+  # Build + the full test suite on every supported Node major (engines: >=20).
   test:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
@@ -34,9 +34,9 @@ jobs:
       - run: npm ci
       - run: npm test
 
-  # Снимок api/openapi.json против живого /api/v1/openapi.json прода.
-  # Красный job = прод ушёл вперёд: обнови снимок (check:contract --write) и навык.
-  # Скрипт без зависимостей — установка не нужна.
+  # Snapshot api/openapi.json against live production /api/v1/openapi.json.
+  # A red job means production moved ahead: refresh the snapshot (check:contract --write) and the skill.
+  # The script has no dependencies — no install step.
   contract:
     runs-on: ubuntu-latest
     steps:

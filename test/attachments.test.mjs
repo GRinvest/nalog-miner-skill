@@ -37,7 +37,7 @@ function binReply(status, bytes, ctype) {
   };
 }
 
-test("download: байты и content-type, GET с авторизацией", async () => {
+test("download: bytes and content-type, authorized GET", async () => {
   let url, init;
   const c = createClient({ key: KEY, baseUrl: BASE, fetchImpl: async (u, i) => { url = u; init = i; return binReply(200, PNG, "image/png"); } });
   const r = await c.download("/attachments/7/file");
@@ -48,12 +48,12 @@ test("download: байты и content-type, GET с авторизацией", as
   assert.equal(r.contentType, "image/png");
 });
 
-test("download: 404 → код 2", async () => {
+test("download: 404 is exit 2", async () => {
   const c = createClient({ key: KEY, baseUrl: BASE, fetchImpl: async () => jsonReply(404, { error: { message: "Вложение не найдено" } }) });
   await assert.rejects(() => c.download("/attachments/99/file"), (e) => e.exit === EXIT.data);
 });
 
-test("attach: POST /journal/{id}/attachments с dataUrl и Idempotency-Key", async () => {
+test("attach: POST /journal/{id}/attachments with dataUrl and Idempotency-Key", async () => {
   let url, init;
   const c = createClient({ key: KEY, baseUrl: BASE, fetchImpl: async (u, i) => { url = u; init = i; return jsonReply(201, { id: 7 }); } });
   const body = { name: "chek.pdf", mime: "application/pdf", dataUrl: "data:application/pdf;base64,JVBERi0xLjQ=" };
@@ -65,14 +65,14 @@ test("attach: POST /journal/{id}/attachments с dataUrl и Idempotency-Key", asy
   assert.equal(r.id, 7);
 });
 
-test("attach meter: query year/month в URL", async () => {
+test("attach meter: year/month query is in the URL", async () => {
   let url;
   const c = createClient({ key: KEY, baseUrl: BASE, fetchImpl: async (u) => { url = u; return jsonReply(201, { id: 9 }); } });
   await c.post("/meters/3/attachments", { body: { name: "t.png", mime: "image/png", dataUrl: "data:image/png;base64,x" }, query: { year: "2026", month: "12" } });
   assert.equal(url, BASE + "/meters/3/attachments?year=2026&month=12");
 });
 
-// --- CLI (spawn, без сети) ---
+// --- CLI (spawn, no network) ---
 const CLI = fileURLToPath(new URL("../dist/src/cli.js", import.meta.url));
 const cliDir = mkdtempSync(join(tmpdir(), "nalog-att-cli-"));
 function run(args, env = {}) {
@@ -84,43 +84,43 @@ function run(args, env = {}) {
 const pngPath = join(cliDir, "tablo.png");
 writeFileSync(pngPath, PNG);
 
-test("attach без --file → код 6", () => {
+test("attach without --file is exit 6", () => {
   const r = run(["attach", "--journal", "8"]);
   assert.equal(r.status, 6);
 });
 
-test("attach --journal и --meter вместе → код 6", () => {
+test("attach with both --journal and --meter is exit 6", () => {
   const r = run(["attach", "--journal", "8", "--meter", "3", "--file", pngPath]);
   assert.equal(r.status, 6);
 });
 
-test("attach --meter без --year/--month → код 6", () => {
+test("attach --meter without --year/--month is exit 6", () => {
   const r = run(["attach", "--meter", "3", "--file", pngPath]);
   assert.equal(r.status, 6);
 });
 
-test("attach несуществующий файл → код 6", () => {
+test("attach of a missing file is exit 6", () => {
   const r = run(["attach", "--journal", "8", "--file", join(cliDir, "net.pdf")]);
   assert.equal(r.status, 6);
 });
 
-test("attach неизвестное расширение → код 6", () => {
+test("attach of an unknown extension is exit 6", () => {
   const xyz = join(cliDir, "file.xyz");
   writeFileSync(xyz, PNG);
   const r = run(["attach", "--journal", "8", "--file", xyz]);
   assert.equal(r.status, 6);
-  assert.match(JSON.parse(r.stderr).error.message, /расширение/);
+  assert.match(JSON.parse(r.stderr).error.message, /extension/);
 });
 
-test("attach файл больше 10 МБ → код 6", () => {
+test("attach of a file over 10 MB is exit 6", () => {
   const big = join(cliDir, "big.png");
   writeFileSync(big, Buffer.alloc(10_000_001, 1));
   const r = run(["attach", "--journal", "8", "--file", big]);
   assert.equal(r.status, 6);
-  assert.match(JSON.parse(r.stderr).error.message, /10 МБ/);
+  assert.match(JSON.parse(r.stderr).error.message, /10 MB/);
 });
 
-test("attach --dry-run строит dataUrl без сети", () => {
+test("attach --dry-run builds a dataUrl without the network", () => {
   const r = run(["attach", "--journal", "8", "--file", pngPath, "--dry-run"], { NALOG_API_KEY: KEY });
   assert.equal(r.status, 0);
   const d = JSON.parse(r.stdout);
@@ -133,17 +133,17 @@ test("attach --dry-run строит dataUrl без сети", () => {
   assert.equal(Buffer.from(d.body.dataUrl.split(",")[1], "base64").length, PNG.length);
 });
 
-test("attachment-file без --out → код 6", () => {
+test("attachment-file without --out is exit 6", () => {
   const r = run(["attachment-file", "--id", "7"], { NALOG_API_KEY: KEY });
   assert.equal(r.status, 6);
 });
 
-test("attachment-delete без --yes → код 6", () => {
+test("attachment-delete without --yes is exit 6", () => {
   const r = run(["attachment-delete", "--id", "7"], { NALOG_API_KEY: KEY });
   assert.equal(r.status, 6);
 });
 
-test("attachments без цели → код 6", () => {
+test("attachments without a target is exit 6", () => {
   const r = run(["attachments"]);
   assert.equal(r.status, 6);
 });

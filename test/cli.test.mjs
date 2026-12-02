@@ -17,7 +17,7 @@ function run(args, { input = "", env = {} } = {}) {
   });
 }
 
-test("version отдаёт JSON с версией контракта", () => {
+test("version returns JSON with the contract version", () => {
   const r = run(["version"]);
   assert.equal(r.status, 0);
   const body = JSON.parse(r.stdout);
@@ -25,43 +25,43 @@ test("version отдаёт JSON с версией контракта", () => {
   assert.ok(body.package);
 });
 
-test("help печатает команды и коды выхода", () => {
+test("help prints commands and exit codes", () => {
   const r = run(["help"]);
   assert.equal(r.status, 0);
   assert.match(r.stdout, /nalog doctor/);
   assert.match(r.stdout, /nalog retry/);
-  assert.match(r.stdout, /Коды выхода/);
+  assert.match(r.stdout, /Exit codes/);
 });
 
-test("нет ключа — код 3 и понятная инструкция", () => {
+test("no key is exit 3 and a clear instruction", () => {
   const r = run(["me"]);
   assert.equal(r.status, 3);
   const err = JSON.parse(r.stderr).error;
   assert.match(err.message, /key set/);
 });
 
-test("add без тела — код 6", () => {
+test("add without a body is exit 6", () => {
   const r = run(["add", "journal"], { env: { NALOG_API_KEY: "cb_live_test" } });
   assert.equal(r.status, 6);
-  assert.match(JSON.parse(r.stderr).error.message, /тело запроса/);
+  assert.match(JSON.parse(r.stderr).error.message, /request body/);
 });
 
-test("невалидный JSON — код 6", () => {
+test("invalid JSON is exit 6", () => {
   const r = run(["add", "journal", "--json", "{oops}"], { env: { NALOG_API_KEY: "cb_live_test" } });
   assert.equal(r.status, 6);
-  assert.match(JSON.parse(r.stderr).error.message, /невалидный JSON/);
+  assert.match(JSON.parse(r.stderr).error.message, /invalid JSON/);
 });
 
-test("тело проверяется до отправки: количество числом — код 6", () => {
+test("the body is checked before send: a numeric quantity is exit 6", () => {
   const r = run(
     ["add", "journal", "--json", '{"opDate":"2026-12-01","type":"mining","quantity":32}'],
     { env: { NALOG_API_KEY: "cb_live_test" } },
   );
   assert.equal(r.status, 6);
-  assert.match(JSON.parse(r.stderr).error.message, /строкой/);
+  assert.match(JSON.parse(r.stderr).error.message, /string/);
 });
 
-test("dry-run не ходит в сеть и показывает запрос", () => {
+test("dry-run does not hit the network and shows the request", () => {
   const r = run(
     ["add", "journal", "--json", '{"opDate":"2026-12-01","type":"mining","assetId":1,"quantity":"32","rateUsdt":"1.9","rateCbr":"82"}', "--dry-run"],
     { env: { NALOG_API_KEY: "cb_live_test" } },
@@ -74,20 +74,20 @@ test("dry-run не ходит в сеть и показывает запрос",
   assert.match(body.idempotencyKey, /^[0-9a-f-]{36}$/);
 });
 
-test("delete без --yes — код 6", () => {
+test("delete without --yes is exit 6", () => {
   const r = run(["delete", "journal", "1"], { env: { NALOG_API_KEY: "cb_live_test" } });
   assert.equal(r.status, 6);
   assert.match(JSON.parse(r.stderr).error.message, /--yes/);
 });
 
-test("неизвестный ресурс и команда — код 6", () => {
+test("unknown resource and command are exit 6", () => {
   assert.equal(run(["list", "coins"], { env: { NALOG_API_KEY: "cb_live_test" } }).status, 6);
   assert.equal(run(["frobnicate"]).status, 6);
   assert.equal(run(["get", "journal", "abc"], { env: { NALOG_API_KEY: "cb_live_test" } }).status, 6);
   assert.equal(run(["cbr-rate", "01-12-2026"], { env: { NALOG_API_KEY: "cb_live_test" } }).status, 6);
 });
 
-test("key set кладёт ключ с правами 600 и не печатает его", () => {
+test("key set stores the key at mode 600 and does not print it", () => {
   const secret = "cb_live_UNIT_TEST_VALUE";
   const r = run(["key", "set"], { input: `${secret}\n` });
   assert.equal(r.status, 0);
@@ -96,16 +96,16 @@ test("key set кладёт ключ с правами 600 и не печатае
   assert.equal(body.mode, "600");
   assert.equal((statSync(body.path).mode & 0o777).toString(8), "600");
   assert.equal(JSON.parse(readFileSync(body.path, "utf8")).nalog.apiKey, secret);
-  assert.ok(!r.stdout.includes(secret), "ключ не должен попадать в stdout");
+  assert.ok(!r.stdout.includes(secret), "the key must not appear in stdout");
 });
 
-test("key set отвергает ключ не того вида", () => {
+test("key set rejects a key of the wrong shape", () => {
   const r = run(["key", "set"], { input: "sk-something-else\n" });
   assert.equal(r.status, 6);
   assert.match(JSON.parse(r.stderr).error.message, /cb_live_/);
 });
 
-test("pending пуст — retry ничего не отправляет", () => {
+test("empty pending means retry sends nothing", () => {
   const r = run(["retry"], { env: { NALOG_API_KEY: "cb_live_test" } });
   assert.equal(r.status, 0);
   assert.equal(JSON.parse(r.stdout).pending, null);

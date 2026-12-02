@@ -1,12 +1,12 @@
 /**
- * Транспорт. Бизнес-логики здесь нет: курсы, FIFO, налоги и остатки считает сервер.
+ * Transport. No business logic: rates, FIFO, taxes, and balances are computed by the server.
  *
- * Главное, чего нет у голого curl:
- *  - Idempotency-Key генерируется сам на каждую запись;
- *  - при неизвестном исходе (сеть/5xx) запрос сохраняется в pending,
- *    и `nalog retry` повторяет его с ТЕМ ЖЕ ключом — дубль сделки не создаётся;
- *  - 429 уважает Retry-After;
- *  - ошибка превращается в код выхода, а не в текст, который надо угадывать.
+ * What bare curl does not have:
+ *  - Idempotency-Key is generated for every write;
+ *  - when the outcome is unknown (network/5xx) the request is stored as pending,
+ *    and `nalog retry` repeats it with the SAME key — no duplicate row;
+ *  - 429 honors Retry-After;
+ *  - an error becomes an exit code, not text the agent has to guess.
  */
 import { randomUUID } from "node:crypto";
 import { ApiError, EXIT, UnknownOutcomeError, exitForStatus } from "./errors.js";
@@ -99,11 +99,11 @@ export function createClient(opts: ClientOptions) {
         }
         if (isWrite && idem) {
           throw new UnknownOutcomeError(
-            `сеть не ответила (${lastNetworkError}). Исход записи неизвестен — повтори: nalog retry`,
+            `network did not respond (${lastNetworkError}). Outcome unknown — retry: nalog retry`,
             idem,
           );
         }
-        throw new ApiError(0, `сеть недоступна: ${lastNetworkError}`, EXIT.unknown);
+        throw new ApiError(0, `network unavailable: ${lastNetworkError}`, EXIT.unknown);
       }
 
       if (res.status === 429 && attempt < maxAttempts) {
@@ -137,21 +137,21 @@ export function createClient(opts: ClientOptions) {
       if (res.status >= 500) {
         if (isWrite && idem) {
           throw new UnknownOutcomeError(
-            `сервер ответил ${res.status}. Исход записи неизвестен — повтори: nalog retry`,
+            `server responded ${res.status}. Outcome unknown — retry: nalog retry`,
             idem,
           );
         }
-        throw new ApiError(res.status, messageOf(data) ?? `сервер ${res.status}`, EXIT.internal);
+        throw new ApiError(res.status, messageOf(data) ?? `server ${res.status}`, EXIT.internal);
       }
       if (!res.ok) {
         throw new ApiError(res.status, messageOf(data) ?? `HTTP ${res.status}`, exitForStatus(res.status));
       }
       return data;
     }
-    throw new ApiError(0, lastNetworkError || "запрос не выполнен", EXIT.internal);
+    throw new ApiError(0, lastNetworkError || "request was not completed", EXIT.internal);
   }
 
-  /** Бинарное скачивание (вложение): GET без JSON-разбора, возвращает байты. */
+  /** Binary download (attachment): GET without JSON parsing, returns bytes. */
   async function download(path: string): Promise<{ bytes: Uint8Array; contentType: string }> {
     const url = buildUrl(opts.baseUrl, path);
     let res: Response;
@@ -162,7 +162,7 @@ export function createClient(opts: ClientOptions) {
         signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (e) {
-      throw new ApiError(0, `сеть недоступна: ${e instanceof Error ? e.message : String(e)}`, EXIT.unknown);
+      throw new ApiError(0, `network unavailable: ${e instanceof Error ? e.message : String(e)}`, EXIT.unknown);
     }
     if (!res.ok) {
       const text = await res.text();

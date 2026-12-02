@@ -1,6 +1,6 @@
-# Установка в Claude Code
+# Install in Claude Code
 
-Нужны CLI на PATH и навык, который агент увидит в контексте проекта.
+You need the CLI on PATH and a skill the agent can see in the project context.
 
 ## 1. CLI
 
@@ -9,40 +9,40 @@ npm i -g github:GRinvest/nalog-miner-skill    # Node >= 20
 nalog version
 ```
 
-## 2. Навык в проект
+## 2. Skill in the project
 
 ```bash
 SKILL="$(npm root -g)/nalog-miner-skill/SKILL.md"
-mkdir -p .claude/skills/crypto-buhgalteria
-cp "$SKILL" .claude/skills/crypto-buhgalteria/SKILL.md
+mkdir -p .claude/skills/nalog-miner-skill
+cp "$SKILL" .claude/skills/nalog-miner-skill/SKILL.md
 ```
 
-Либо, если проект не использует каталог skills, добавь в `CLAUDE.md` строку:
+Or, if the project does not use a skills directory, add this line to `CLAUDE.md`:
 
 ```markdown
-Учёт майнинга: читай навык `<путь>/SKILL.md` и работай командами `nalog …`.
-Свой HTTP-клиент не пиши.
+Mining accounting: read the skill at `<path>/SKILL.md` and work with `nalog …` commands.
+Do not write your own HTTP client.
 ```
 
-## 3. Ключ и проверка
+## 3. Key and check
 
 ```bash
-printf '%s' "$KEY" | nalog key set     # ~/.config/nalog/keys.json (секция nalog), права 600
+printf '%s' "$KEY" | nalog key set     # ~/.config/nalog/keys.json (nalog section), mode 600
 nalog doctor
 ```
 
-Ключ создаёт человек в кабинете (Настройки → API). В репозиторий и в `CLAUDE.md`
-его класть нельзя.
+The human creates the key in the cabinet (Settings → API). Do not put it in the
+repository or in `CLAUDE.md`.
 
-## 4. Проверка
+## 4. Check
 
-Попроси агента показать остатки: он должен выполнить `nalog balances`.
-Если агент пишет `curl` — навык не подхватился, проверь путь к `SKILL.md`.
+Ask the agent to show balances: it must run `nalog balances`.
+If the agent writes `curl`, the skill was not picked up — check the path to `SKILL.md`.
 
-## Обновление
+## Update
 
 ```bash
 npm i -g github:GRinvest/nalog-miner-skill
-cp "$(npm root -g)/nalog-miner-skill/SKILL.md" .claude/skills/crypto-buhgalteria/SKILL.md
+cp "$(npm root -g)/nalog-miner-skill/SKILL.md" .claude/skills/nalog-miner-skill/SKILL.md
 nalog doctor
 ```

@@ -1,51 +1,51 @@
-# Установка в OpenClaw
+# Install in OpenClaw
 
-Нужны две вещи: **CLI на PATH** и **навык в каталоге skills** агента.
-Один `SKILL.md` без CLI не работает — агент начнёт изобретать свой HTTP-клиент.
+You need two things: the **CLI on PATH** and the **skill in the agent's skills directory**.
+A `SKILL.md` without the CLI does not work — the agent will invent its own HTTP client.
 
-## 1. Поставить CLI
+## 1. Install the CLI
 
 ```bash
-npm i -g github:GRinvest/nalog-miner-skill    # Node >= 20, сборка выполняется сама
+npm i -g github:GRinvest/nalog-miner-skill    # Node >= 20, build runs automatically
 nalog version
 ```
 
-## 2. Положить навык агенту
+## 2. Place the skill for the agent
 
-OpenClaw находит навык как `SKILL.md` с front matter в `skills/` рабочего пространства:
+OpenClaw finds a skill as `SKILL.md` with front matter under the workspace `skills/`:
 
 ```bash
-AGENT=devops    # имя своего агента
-mkdir -p ~/.openclaw/workspaces/$AGENT/skills/crypto-buhgalteria
+AGENT=devops    # your agent name
+mkdir -p ~/.openclaw/workspaces/$AGENT/skills/nalog-miner-skill
 cp "$(npm root -g)/nalog-miner-skill/SKILL.md" \
-   ~/.openclaw/workspaces/$AGENT/skills/crypto-buhgalteria/SKILL.md
+   ~/.openclaw/workspaces/$AGENT/skills/nalog-miner-skill/SKILL.md
 ```
 
-## 3. Ключ и проверка
+## 3. Key and check
 
-Ключ создаёт человек: кабинет → Настройки → API (`cb_live_…`).
+The human creates the key: cabinet → Settings → API (`cb_live_…`).
 
 ```bash
-printf '%s' "$KEY" | nalog key set     # ~/.config/nalog/keys.json (секция nalog), права 600
-nalog doctor                          # ключ, версия API, подписка, периоды
+printf '%s' "$KEY" | nalog key set     # ~/.config/nalog/keys.json (nalog section), mode 600
+nalog doctor                          # key, API version, subscription, periods
 ```
 
-Ключ не кладётся в воркспейс, в репозиторий и в аргументы команд.
-Если харнесс прокидывает окружение, можно вместо файла задать `NALOG_API_KEY`.
+Do not put the key in the workspace, the repository, or command arguments.
+If the harness injects the environment, set `NALOG_API_KEY` instead of the file.
 
-## 4. Проверка, что агент действительно пользуется CLI
+## 4. Check that the agent actually uses the CLI
 
-Попроси агента: «покажи остатки». Он должен выполнить `nalog balances`, а не
-писать `curl`. Если агент пишет свой запрос — навык не подхватился: проверь путь
-к `SKILL.md` и что `nalog` доступен в том же окружении, где агент вызывает команды.
+Ask the agent to show balances. It must run `nalog balances`, not write `curl`.
+If the agent writes its own request, the skill was not picked up: check the path
+to `SKILL.md` and that `nalog` is available in the same environment where the agent runs commands.
 
-## Обновление
+## Update
 
 ```bash
 npm i -g github:GRinvest/nalog-miner-skill
 cp "$(npm root -g)/nalog-miner-skill/SKILL.md" \
-   ~/.openclaw/workspaces/$AGENT/skills/crypto-buhgalteria/SKILL.md
+   ~/.openclaw/workspaces/$AGENT/skills/nalog-miner-skill/SKILL.md
 nalog doctor
 ```
 
-`doctor` скажет, если версия навыка отстала от сервера.
+`doctor` reports when the skill version is behind the server.

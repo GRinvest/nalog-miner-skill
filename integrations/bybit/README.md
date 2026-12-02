@@ -1,37 +1,37 @@
-# Bybit — интеграция (ТОЛЬКО ЧТЕНИЕ)
+# Bybit — integration (READ-ONLY)
 
-Часть пакета `nalog-miner-skill`. Бухгалтерия — корневой [`SKILL.md`](../../SKILL.md);
-этот файл — только про Bybit.
+Part of the `nalog-miner-skill` package. Accounting rules live in the root [`SKILL.md`](../../SKILL.md);
+this file is only about Bybit.
 
-> **Ключ проси у человека ТОЛЬКО read-only.** Без прав торговли, вывода и
-> переводов. Никогда не проси write-ключ и не предлагай его создать. Эта
-> интеграция не умеет торговать/выводить — в коде белый список из 4 GET-путей,
-> ни одного POST. Если ключ не read-only — CLI откажет (код 3).
+> **Ask the human for a READ-ONLY key only.** No trade, withdraw, or transfer
+> permissions. Never ask for a write key and never suggest creating one. This
+> integration cannot trade or withdraw — the code allowlists 4 GET paths and
+> has no POST. If the key is not read-only, the CLI refuses (exit 3).
 
-## Что умеет
+## What it does
 
-- История сделок (`execution/list`), вводов (`deposit/query-record`),
-  выводов (`withdraw/query-record`), проверка ключа (`user/query-api`).
-- Cursor-пагинация, автонарезка диапазона под лимиты API.
-- `rows` — сырые записи Bybit без пересчёта: курсы, FIFO, налоги считает
-  сервер бухгалтерии.
+- Trade history (`execution/list`), deposits (`deposit/query-record`),
+  withdrawals (`withdraw/query-record`), key check (`user/query-api`).
+- Cursor pagination, automatic splitting of a date range to fit API limits.
+- `rows` are raw Bybit records, not recomputed: rates, FIFO, and taxes are
+  computed by the accounting server.
 
-## Ключ
+## Key
 
-Как человек создаёт ключ: Bybit → API Management → Create New Key →
-**Read-Only** (system-generated, HMAC), права не выбирать, IP-whitelist по
-желанию. Передаёт агенту `apiKey` + `apiSecret`.
+How the human creates the key: Bybit → API Management → Create New Key →
+**Read-Only** (system-generated, HMAC), do not select permissions, IP whitelist
+optional. They pass the agent `apiKey` + `apiSecret`.
 
 ```bash
-echo '{"apiKey":"…","apiSecret":"…"}' | nalog bybit key set   # keys.json, секция bybit, 600
-nalog bybit doctor          # проверяет: readOnly=1 и нет прав записи; иначе код 3
+echo '{"apiKey":"…","apiSecret":"…"}' | nalog bybit key set   # keys.json, bybit section, mode 600
+nalog bybit doctor          # checks readOnly=1 and no write permissions; otherwise exit 3
 ```
 
-Ключ живёт в едином файле всех сервисов `~/.config/nalog/keys.json` (600),
-секция `bybit`. Альтернатива — `BYBIT_API_KEY` + `BYBIT_API_SECRET`.
-Не класть в репо, аргументы команд, логи.
+The key lives in the shared file `~/.config/nalog/keys.json` (600), section
+`bybit`. Alternative: `BYBIT_API_KEY` + `BYBIT_API_SECRET`.
+Do not put it in the repo, command arguments, or logs.
 
-## Команды
+## Commands
 
 ```bash
 nalog bybit trades --category spot --from 2026-11-01 --to 2026-11-30 [--symbol BTCUSDT] [--base-coin BTC]
@@ -39,48 +39,48 @@ nalog bybit deposits --coin USDT --from 2026-11-01 --to 2026-11-30
 nalog bybit withdrawals --withdraw-type 2 --from 2026-11-01 --to 2026-11-30
 ```
 
-- `--from`/`--to` (ГГГГ-ММ-ДД) задаются вместе либо оба опускаются. Диапазон
-  сам режется на окна под лимиты API: сделки ≤7 дней, вводы/выводы <30 дней.
-- `--category`: `spot` (по умолчанию), `linear`, `inverse`, `option`.
-- `--withdraw-type`: `0` on-chain, `1` off-chain (внутренние), `2` все (по умолчанию).
-- `--max-pages N` — предохранитель пагинации (по умолчанию 50). `truncated:true`
-  в ответе значит «есть ещё страницы» — сузь диапазон или подними лимит.
-- Вывод: `{source:"bybit", kind, count, pages, truncated, windows, rows}`.
+- `--from`/`--to` (YYYY-MM-DD) are set together or both omitted. The range is
+  split into windows to fit API limits: trades ≤7 days, deposits/withdrawals <30 days.
+- `--category`: `spot` (default), `linear`, `inverse`, `option`.
+- `--withdraw-type`: `0` on-chain, `1` off-chain (internal), `2` all (default).
+- `--max-pages N` — pagination fuse (default 50). `truncated:true` in the
+  response means more pages exist — narrow the range or raise the limit.
+- Output: `{source:"bybit", kind, count, pages, truncated, windows, rows}`.
 
-## Как переносить факты в бухгалтерию
+## How to turn facts into journal rows
 
-Bybit-история — это **доказательства**, а не готовые записи. Агент берёт из неё
-факт и записывает через `nalog add journal` (корневой SKILL.md, раздел 5),
-соблюдая все правила раздела 4 (суммы строками, кошелёк обязателен, txid,
-закрытые периоды).
+Bybit history is **evidence**, not ready-made journal rows. The agent takes a
+fact and records it with `nalog add journal` (root SKILL.md, section 5),
+following every rule in section 4 (amounts as strings, wallet required, txid,
+closed periods).
 
-- **Сделки** (`trades`): `side` Buy/Sell, `execPrice`, `execQty`, `execFee`,
+- **Trades** (`trades`): `side` Buy/Sell, `execPrice`, `execQty`, `execFee`,
   `feeCurrency`, `execTime` (ms), `symbol`, `orderId`, `execId`.
-  Крипто→крипто обмен на споте → `type:"swap"`, `txid` = `execId`/`orderId`.
-  Продажа за рубли на Bybit идёт через P2P — этот read-only API его не отдаёт;
-  `rubReceived` спроси у человека (сколько фактически пришло на карту).
-- **Вводы** (`deposits`): `coin`, `chain`, `amount`, `txID`, `status`,
-  `successAt`, `toAddress` → `type:"transfer"` НА биржу, `txid` = `txID`.
-  Записывай как завершённый факт только `status:3` (success) или `10012`.
-  `1`/`2` — в процессе, `4` — failed, `7xxxx` — rollback: не записывать как приход.
-- **Выводы** (`withdrawals`): `coin`, `chain`, `amount`, `withdrawFee`, `txID`,
-  `status` (строка), `toAddress`, `createTime`, `withdrawId`, `withdrawType`
-  → `type:"transfer"` С биржи, `txid` = `txID`. Завершённый факт —
-  `status:"success"`; при failed/cancelled `txID` пуст — не записывать.
+  A crypto-to-crypto spot swap → `type:"swap"`, `txid` = `execId`/`orderId`.
+  A fiat sale on Bybit goes through P2P — this read-only API does not return it;
+  ask the human for `rubReceived` (how much actually arrived on the card).
+- **Deposits** (`deposits`): `coin`, `chain`, `amount`, `txID`, `status`,
+  `successAt`, `toAddress` → `type:"transfer"` TO the exchange, `txid` = `txID`.
+  Record as a completed fact only when `status:3` (success) or `10012`.
+  `1`/`2` are in progress, `4` is failed, `7xxxx` is a rollback: do not record as income.
+- **Withdrawals** (`withdrawals`): `coin`, `chain`, `amount`, `withdrawFee`, `txID`,
+  `status` (string), `toAddress`, `createTime`, `withdrawId`, `withdrawType`
+  → `type:"transfer"` FROM the exchange, `txid` = `txID`. A completed fact is
+  `status:"success"`; on failed/cancelled `txID` is empty — do not record.
 
-Дата операции из ms-полей (`execTime`/`successAt`/`createTime`) → ГГГГ-ММ-ДД.
-Перед записью — `nalog balances` и `nalog periods` (закрытый период не трогаем).
+Operation date from ms fields (`execTime`/`successAt`/`createTime`) → YYYY-MM-DD.
+Before writing — `nalog balances` and `nalog periods` (do not touch a closed period).
 
-## Ошибки и гео
+## Errors and geo
 
-- Код 3 — ключ не read-only / неверный / отозван. Попроси человека пересоздать
-  именно Read-Only ключ.
-- Код 4 — лимит Bybit; CLI сам уважает `Retry-After`.
-- HTTP 403 от Bybit — IP в запрещённой локации (US/материковый Китай) либо ключ
-  без доступа. Нужен выход в поддерживаемой стране.
-- `retCode != 0` — текст `retMsg` отдаётся как есть, читай и исправляй.
+- Exit 3 — key is not read-only / wrong / revoked. Ask the human to recreate
+  a Read-Only key.
+- Exit 4 — Bybit rate limit; the CLI honors `Retry-After`.
+- HTTP 403 from Bybit — IP is in a blocked location (US/mainland China) or the
+  key has no access. Need an egress in a supported country.
+- `retCode != 0` — `retMsg` is passed through as-is; read it and fix the request.
 
-## Код и тесты
+## Code and tests
 
-`bybit.ts` — транспорт: HMAC-подпись GET, белый список путей, пагинация,
-окна дат, read-only-гейт. `bybit.test.mjs` — тесты. Бизнес-логики нет.
+`bybit.ts` — transport: HMAC signature for GET, path allowlist, pagination,
+date windows, read-only gate. `bybit.test.mjs` — tests. No business logic.

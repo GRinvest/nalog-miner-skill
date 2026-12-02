@@ -48,7 +48,7 @@ function mockRpc(handlers, headers = {}) {
   };
 }
 
-test("белый список методов: eth_sendRawTransaction отклоняется ДО сети", async () => {
+test("method allowlist: eth_sendRawTransaction is refused before the network", async () => {
   let called = false;
   const fetchImpl = async () => { called = true; return rpcReply("0x"); };
   await assert.rejects(() => ankrCall("eth_sendRawTransaction", ["0xdead"], KEY, { fetchImpl }), (e) => e.exit === EXIT.usage);
@@ -56,7 +56,7 @@ test("белый список методов: eth_sendRawTransaction откло�
   assert.equal(called, false);
 });
 
-test("URL содержит chain/key; tier>0 шлёт Accept-Token-Tier; читает Token-Tier ответа", async () => {
+test("URL contains chain/key; tier>0 sends Accept-Token-Tier and reads Token-Tier", async () => {
   let url, init;
   const fetchImpl = async (u, i) => { url = u; init = i; return rpcReply("0x38", { "token-tier": "1" }); };
   const r = await ankrCall("eth_chainId", [], KEY, { fetchImpl, chain: "bsc", tier: 2 });
@@ -66,23 +66,23 @@ test("URL содержит chain/key; tier>0 шлёт Accept-Token-Tier; чит�
   assert.equal(r.result, "0x38");
 });
 
-test("tier 0 (дефолт) не шлёт Accept-Token-Tier", async () => {
+test("tier 0 (default) does not send Accept-Token-Tier", async () => {
   let init;
   await ankrCall("eth_blockNumber", [], KEY, { fetchImpl: async (_u, i) => { init = i; return rpcReply("0x1"); } });
   assert.equal(init.headers["Accept-Token-Tier"], undefined);
 });
 
-test("нет ключа → код 3", async () => {
+test("missing key is exit 3", async () => {
   await assert.rejects(() => ankrCall("eth_chainId", [], "", {}), (e) => e.exit === EXIT.auth);
 });
 
-test("-32000 Unauthorized → код 3; -32602 → код 2; -32601 → код 6", async () => {
+test("-32000 Unauthorized is exit 3; -32602 is exit 2; -32601 is exit 6", async () => {
   await assert.rejects(() => ankrCall("eth_chainId", [], KEY, { fetchImpl: async () => rpcError(-32000, "Unauthorized: You must authenticate your request with an API key.") }), (e) => e.exit === EXIT.auth);
   await assert.rejects(() => ankrCall("eth_getLogs", [], KEY, { fetchImpl: async () => rpcError(-32602, "invalid params") }), (e) => e.exit === EXIT.data);
   await assert.rejects(() => ankrCall("eth_chainId", [], KEY, { fetchImpl: async () => rpcError(-32601, "method not found") }), (e) => e.exit === EXIT.usage);
 });
 
-test("hexToBigInt + toDecimalString: 18 decimals, хвостовые нули срезаются", () => {
+test("hexToBigInt + toDecimalString: 18 decimals, trailing zeros are trimmed", () => {
   assert.equal(hexToBigInt("0x12"), 18n);
   assert.equal(hexToBigInt("0x"), 0n);
   assert.equal(toDecimalString(BigInt("1234500000000000000000"), 18), "1234.5");
@@ -91,13 +91,13 @@ test("hexToBigInt + toDecimalString: 18 decimals, хвостовые нули с
   assert.equal(toDecimalString(BigInt("1000000"), 6), "1");
 });
 
-test("assertAddress: невалидный → код 6", () => {
+test("assertAddress: invalid address is exit 6", () => {
   assert.throws(() => assertAddress("0x123"), (e) => e.exit === EXIT.usage);
   assert.throws(() => assertAddress("not-an-address"), (e) => e.exit === EXIT.usage);
   assert.equal(assertAddress(ADDR), ADDR);
 });
 
-test("normalizeTransfer: сырая форма topics/data → from/to/value/txHash/blockNumber", () => {
+test("normalizeTransfer: raw topics/data become from/to/value/txHash/blockNumber", () => {
   const log = {
     address: USDT_BSC, topics: [TRANSFER_TOPIC, pad(FROM), pad(ADDR)],
     data: "0x" + BigInt("5000000000000000000").toString(16).padStart(64, "0"),
@@ -113,7 +113,7 @@ test("normalizeTransfer: сырая форма topics/data → from/to/value/txH
   assert.equal(row.contract, USDT_BSC.toLowerCase());
 });
 
-test("normalizeTransfer: декодированная TORPC форма args + переименованные поля", () => {
+test("normalizeTransfer: decoded TORPC args and renamed fields", () => {
   const log = { event: "Transfer", contract: USDT_BSC, args: { from: FROM, to: ADDR, value: "5000000000000000000" }, tx_hash: "0xabc123", block_number: 4660 };
   const row = normalizeTransfer(log, 18);
   assert.equal(row.valueDecimal, "5");
@@ -128,7 +128,7 @@ test("tokenMeta: decimals 18, symbol USDT (dynamic string)", async () => {
   assert.equal(meta.symbol, "USDT");
 });
 
-test("getBalance (токен): balanceOf → десятичная строка", async () => {
+test("getBalance (token): balanceOf becomes a decimal string", async () => {
   const r = await getBalance(ADDR, KEY, { fetchImpl: mockRpc({ eth_call: callHandler }) });
   assert.equal(r.token.balance, "1234.5");
   assert.equal(r.token.symbol, "USDT");
@@ -142,7 +142,7 @@ test("getBalance --native: eth_getBalance → BNB 18 decimals", async () => {
   assert.equal(r.native.symbol, "BNB");
 });
 
-test("getTransfers direction in: topics[2] = padded address; строки нормализованы", async () => {
+test("getTransfers direction in: topics[2] is the padded address; rows are normalized", async () => {
   const captured = [];
   const rawLog = { address: USDT_BSC, topics: [TRANSFER_TOPIC, pad(FROM), pad(ADDR)], data: "0x" + BigInt("5000000000000000000").toString(16).padStart(64, "0"), transactionHash: "0xabc", blockNumber: "0x186a0", logIndex: "0x0" };
   const handlers = {
@@ -167,7 +167,7 @@ test("getTransfers direction out: topics[1] = padded address", async () => {
   assert.equal(captured[0][0].topics[2], null);
 });
 
-test("getTransfers: диапазон 12000 блоков → 3 чанка по 5000", async () => {
+test("getTransfers: a 12000-block range becomes 3 chunks of 5000", async () => {
   let calls = 0;
   const handlers = { eth_blockNumber: "0x20000", eth_call: callHandler, eth_getLogs: () => { calls++; return []; } };
   const r = await getTransfers(ADDR, KEY, { fromBlock: 0, toBlock: 11999, fetchImpl: mockRpc(handlers) });
@@ -176,7 +176,7 @@ test("getTransfers: диапазон 12000 блоков → 3 чанка по 50
   assert.equal(r.truncated, false);
 });
 
-test("getTransfers: maxChunks ограничивает и помечает truncated", async () => {
+test("getTransfers: maxChunks caps chunks and sets truncated", async () => {
   let calls = 0;
   const handlers = { eth_blockNumber: "0x20000", eth_call: callHandler, eth_getLogs: () => { calls++; return []; } };
   const r = await getTransfers(ADDR, KEY, { fromBlock: 0, toBlock: 100000, maxChunks: 2, fetchImpl: mockRpc(handlers) });
@@ -184,7 +184,7 @@ test("getTransfers: maxChunks ограничивает и помечает trunc
   assert.equal(r.truncated, true);
 });
 
-test("saveAnkrKey → секция ankr в keys.json (600), resolveAnkrKey читает", () => {
+test("saveAnkrKey writes the ankr section in keys.json (600), resolveAnkrKey reads it", () => {
   const path = saveAnkrKey("ANKRFILEKEY");
   assert.equal(path, keysFilePath());
   assert.equal((statSync(path).mode & 0o777).toString(8), "600");
@@ -193,7 +193,7 @@ test("saveAnkrKey → секция ankr в keys.json (600), resolveAnkrKey чи�
   assert.equal(info.key, "ANKRFILEKEY");
 });
 
-test("resolveAnkrKey: env приоритетнее файла (дочерний процесс)", () => {
+test("resolveAnkrKey: env wins over the file (child process)", () => {
   const cfgPath = fileURLToPath(new URL("../../dist/src/config.js", import.meta.url));
   const childDir = mkdtempSync(join(tmpdir(), "nalog-ankr-env-"));
   const script = `import { saveAnkrKey, resolveAnkrKey } from ${JSON.stringify(cfgPath)}; saveAnkrKey("FILEK"); console.log(JSON.stringify(resolveAnkrKey()));`;
@@ -205,7 +205,7 @@ test("resolveAnkrKey: env приоритетнее файла (дочерний 
   assert.equal(info.key, "ENVK");
 });
 
-// --- CLI (spawn, без сети) ---
+// --- CLI (spawn, no network) ---
 const CLI = fileURLToPath(new URL("../../dist/src/cli.js", import.meta.url));
 const cliDir = mkdtempSync(join(tmpdir(), "nalog-ankr-cli-"));
 function run(args, { input = "", env = {} } = {}) {
@@ -215,8 +215,8 @@ function run(args, { input = "", env = {} } = {}) {
   });
 }
 
-test("ankr key set через stdin кладёт файл 600, ключ не печатает", () => {
-  // Фейковый ключ собираем из частей: транспорт обрезает secret-подобные литералы в файлах.
+test("ankr key set via stdin writes mode 600 and does not print the key", () => {
+  // Build the fake key from parts: the transport truncates secret-like literals in files.
   const fakeKey = ["ankr", "unit", "test", "000123"].join("-");
   const r = run(["ankr", "key", "set"], { input: JSON.stringify({ apiKey: fakeKey }) });
   assert.equal(r.status, 0);
@@ -226,7 +226,7 @@ test("ankr key set через stdin кладёт файл 600, ключ не п�
   assert.ok(!r.stdout.includes(fakeKey));
 });
 
-test("extractAnkrKey: эндпоинт-URL (multichain/bsc) → ключ; голый ключ; мусор → код 6", () => {
+test("extractAnkrKey: endpoint URL (multichain/bsc) yields the key; bare key; garbage is exit 6", () => {
   assert.equal(extractAnkrKey("https://rpc.ankr.com/multichain/abcdef1234567890abcdef"), "abcdef1234567890abcdef");
   assert.equal(extractAnkrKey("https://rpc.ankr.com/bsc/abcdef1234567890abcdef"), "abcdef1234567890abcdef");
   assert.equal(extractAnkrKey("abcdef1234567890abcdef"), "abcdef1234567890abcdef");
@@ -234,7 +234,7 @@ test("extractAnkrKey: эндпоинт-URL (multichain/bsc) → ключ; гол
   assert.throws(() => extractAnkrKey("short"), (e) => e.exit === EXIT.usage);
 });
 
-test("ankr key set принимает эндпоинт-URL (JSON и голый)", () => {
+test("ankr key set accepts an endpoint URL (JSON and bare)", () => {
   const r = run(["ankr", "key", "set"], { input: '{"endpoint":"https://rpc.ankr.com/multichain/abcdef1234567890abcdef"}' });
   assert.equal(r.status, 0);
   const data = JSON.parse(readFileSync(join(cliDir, "keys.json"), "utf8"));
@@ -243,19 +243,19 @@ test("ankr key set принимает эндпоинт-URL (JSON и голый)"
   assert.equal(r2.status, 0);
 });
 
-test("ankr без ключа → код 3", () => {
+test("ankr without a key is exit 3", () => {
   const empty = mkdtempSync(join(tmpdir(), "nalog-ankr-empty-"));
   const r = run(["ankr", "doctor"], { env: { NALOG_CONFIG_DIR: empty } });
   assert.equal(r.status, 3);
 });
 
-test("ankr balance без --address → код 6 ДО сети", () => {
+test("ankr balance without --address is exit 6 before the network", () => {
   const r = run(["ankr", "balance"], { env: { ANKR_API_KEY: "***" } });
   assert.equal(r.status, 6);
   assert.match(JSON.parse(r.stderr).error.message, /--address/);
 });
 
-test("ankr неизвестная подкоманда → код 6", () => {
+test("ankr unknown subcommand is exit 6", () => {
   const r = run(["ankr", "send"], { env: { ANKR_API_KEY: "***" } });
   assert.equal(r.status, 6);
 });

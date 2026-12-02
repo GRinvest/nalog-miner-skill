@@ -1,14 +1,14 @@
 /**
- * Где живут ключи и локальное состояние.
+ * Where keys and local state live.
  *
- * ВСЕ ключи ВСЕХ сервисов — в ОДНОМ файле ~/.config/nalog/keys.json (0600):
- * секция на сервис ("nalog", "bybit", ...). По мере добавления интеграций
- * секции добавляются сюда же. Ключи НИКОГДА не лежат в репозитории.
- * Легаси-файлы (api.key, bybit.json) читаются как fallback и поглощаются
- * в keys.json при записи — чтобы остался один файл.
+ * ALL keys for ALL services live in ONE file ~/.config/nalog/keys.json (0600):
+ * one section per service ("nalog", "bybit", ...). New integrations add a
+ * section here. Keys NEVER live in the repository.
+ * Legacy files (api.key, bybit.json) are read as a fallback and absorbed
+ * into keys.json on write — so one file remains.
  *
- * Здесь же хранится незавершённый запрос (pending) — чтобы повтор после
- * сетевого сбоя не создал дубль сделки.
+ * An unfinished request (pending) is stored here too — so a retry after a
+ * network failure does not create a duplicate row.
  */
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -33,7 +33,7 @@ export function configDir(): string {
   return join(xdg, "nalog");
 }
 
-/** Единый файл ключей всех сервисов. */
+/** Single key file for every service. */
 export function keysFilePath(): string {
   return join(configDir(), "keys.json");
 }
@@ -80,7 +80,7 @@ export interface KeyInfo {
   mode: string | null;
 }
 
-/** Ключ бухгалтерии (секция nalog): env → keys.json → легаси api.key. */
+/** Accounting key (nalog section): env → keys.json → legacy api.key. */
 export function resolveKey(): KeyInfo {
   const env = process.env.NALOG_API_KEY?.trim();
   if (env) return { key: env, source: "env", path: null, mode: null };
@@ -96,7 +96,7 @@ export function resolveKey(): KeyInfo {
   return { key: null, source: "none", path: keysFilePath(), mode: null };
 }
 
-/** Записывает ключ бухгалтерии в keys.json (0600); легаси api.key поглощается. */
+/** Writes the accounting key into keys.json (0600); legacy api.key is absorbed. */
 export function saveKey(key: string): string {
   const keys = readKeysFile();
   keys.nalog = { ...(keys.nalog ?? {}), apiKey: key.trim() };
@@ -138,17 +138,17 @@ export function clearPending(): void {
   if (existsSync(path)) unlinkSync(path);
 }
 
-/** Локальный журнал запросов: без тел и без ключей, только факт и исход. */
+/** Local request log: no bodies and no keys, only the fact and the outcome. */
 export function appendHistory(entry: Record<string, unknown>): void {
   try {
     ensureConfigDir();
     appendFileSync(join(configDir(), "history.jsonl"), `${JSON.stringify(entry)}\n`, { mode: 0o600 });
   } catch {
-    // журнал не критичен: отсутствие прав на запись не должно ломать запрос
+    // the log is not critical: a write-permission failure must not break the request
   }
 }
 
-// --- Интеграции: ключи всех сервисов — в том же keys.json, секция на сервис ---
+// --- Integrations: every service key lives in the same keys.json, one section each ---
 
 export interface ServiceCreds {
   apiKey: string;
@@ -162,7 +162,7 @@ export interface BybitKeyInfo {
   mode: string | null;
 }
 
-/** Ключи Bybit (секция bybit): env → keys.json → легаси bybit.json. */
+/** Bybit keys (bybit section): env → keys.json → legacy bybit.json. */
 export function resolveBybitCreds(): BybitKeyInfo {
   const envKey = process.env.BYBIT_API_KEY?.trim();
   const envSecret = process.env.BYBIT_API_SECRET?.trim();
@@ -191,13 +191,13 @@ export function resolveBybitCreds(): BybitKeyInfo {
         };
       }
     } catch {
-      // повреждённый файл трактуем как отсутствие ключа
+      // a corrupt file is treated as no key
     }
   }
   return { creds: null, source: "none", path: keysFilePath(), mode: null };
 }
 
-/** Записывает ключи Bybit в keys.json (0600); легаси bybit.json поглощается. */
+/** Writes Bybit keys into keys.json (0600); legacy bybit.json is absorbed. */
 export function saveBybitCreds(creds: ServiceCreds): string {
   const keys = readKeysFile();
   keys.bybit = { apiKey: creds.apiKey.trim(), apiSecret: creds.apiSecret.trim() };
@@ -214,7 +214,7 @@ export interface SafetradeKeyInfo {
   mode: string | null;
 }
 
-/** Ключи SafeTrade (секция safetrade): env → keys.json. */
+/** SafeTrade keys (safetrade section): env → keys.json. */
 export function resolveSafetradeCreds(): SafetradeKeyInfo {
   const envKey = process.env.SAFETRADE_API_KEY?.trim();
   const envSecret = process.env.SAFETRADE_API_SECRET?.trim();
@@ -233,7 +233,7 @@ export function resolveSafetradeCreds(): SafetradeKeyInfo {
   return { creds: null, source: "none", path: keysFilePath(), mode: null };
 }
 
-/** Записывает ключи SafeTrade в keys.json (0600), секция safetrade. */
+/** Writes SafeTrade keys into keys.json (0600), safetrade section. */
 export function saveSafetradeCreds(creds: ServiceCreds): string {
   const keys = readKeysFile();
   keys.safetrade = { apiKey: creds.apiKey.trim(), apiSecret: creds.apiSecret.trim() };
@@ -248,7 +248,7 @@ export interface AnkrKeyInfo {
   mode: string | null;
 }
 
-/** Ankr API-ключ (секция ankr): env → keys.json. Только apiKey, секрета нет. */
+/** Ankr API key (ankr section): env → keys.json. apiKey only, no secret. */
 export function resolveAnkrKey(): AnkrKeyInfo {
   const env = process.env.ANKR_API_KEY?.trim();
   if (env) return { key: env, source: "env", path: null, mode: null };
@@ -259,7 +259,7 @@ export function resolveAnkrKey(): AnkrKeyInfo {
   return { key: null, source: "none", path: keysFilePath(), mode: null };
 }
 
-/** Записывает Ankr API-ключ в keys.json (0600), секция ankr. */
+/** Writes the Ankr API key into keys.json (0600), ankr section. */
 export function saveAnkrKey(apiKey: string): string {
   const keys = readKeysFile();
   keys.ankr = { apiKey: apiKey.trim() };
@@ -267,7 +267,7 @@ export function saveAnkrKey(apiKey: string): string {
   return keysFilePath();
 }
 
-/** Какие сервисы настроены (без значений ключей) — для `nalog keys`. */
+/** Which services are configured (no key values) — for `nalog keys`. */
 export function listConfiguredServices(): Array<{ service: string; source: string; fields: string[] }> {
   const out: Array<{ service: string; source: string; fields: string[] }> = [];
   const nalog = resolveKey();

@@ -1,162 +1,107 @@
 # Changelog
 
-## 1.6.0 — вложения: чек к выводу в фиат, фото табло к показанию
+## 1.6.1 — agent-facing text is English
 
-Контракт API 1.2.0 (снимок обновлён с прода, 25 путей). Вложения — только у
-показаний счётчика и продажи за рубли: доказательство для налоговой и электриков.
+The skill name is `nalog-miner-skill` (it was `crypto-buhgalteria`). Everything an agent reads is English: `SKILL.md`, install guides, integration READMEs, CLI help, and error strings. The root `README.md` stays Russian for the human. The OpenAPI snapshot is unchanged: it is a mirror of the live API, and translating it would break the contract check.
 
-- `nalog attach --journal ID --file чек.pdf` / `--meter ID --year Y --month M --file табло.png`:
-  mime по расширению, лимит 10 МБ на клиенте, dataUrl строится сам, Idempotency-Key сам.
-- `nalog attachments --journal ID | --meter ID --year Y --month M` — список.
-- `nalog attachment-file --id N --out путь` — бинарное скачивание (новый `client.download`).
+## 1.6.0 — attachments: receipt on a fiat withdrawal, display photo on a meter reading
+
+API contract 1.2.0 (snapshot refreshed from production, 25 paths). Attachments exist only on meter readings and ruble sales: evidence for the tax office and electricians.
+
+- `nalog attach --journal ID --file receipt.pdf` / `--meter ID --year Y --month M --file display.png`: mime from the extension, 10 MB client limit, dataUrl built locally, Idempotency-Key generated.
+- `nalog attachments --journal ID | --meter ID --year Y --month M` — list.
+- `nalog attachment-file --id N --out path` — binary download (new `client.download`).
 - `nalog attachment-delete --id N --yes`.
-- SKILL.md: сценарий «Прикрепи чек/фото», api_version 1.2.0.
-- 14 новых тестов (транспорт + валидация CLI). Контракт совпадает с продом.
+- SKILL.md: attach-receipt/photo scenario, api_version 1.2.0.
+- 14 new tests (transport + CLI validation). Contract matches production.
 
-## 1.5.1 — Ankr key set принимает эндпоинт-URL
+## 1.5.1 — Ankr key set accepts an endpoint URL
 
-Дашборд Ankr выдаёт эндпоинт-URL с зашитым ключом (`rpc.ankr.com/multichain/<key>`),
-а не голый ключ. `nalog ankr key set` теперь принимает: JSON `{apiKey}`, JSON
-`{endpoint}`, голый URL или ключ в stdin. Ключ извлекается из последнего сегмента
-пути; тот же ключ работает на per-chain путях `rpc.ankr.com/<chain>/<key>`
-(проверено живьём: bsc chainId 56, баланс и переводы читаются). +2 теста.
+The Ankr dashboard hands out an endpoint URL with the key embedded (`rpc.ankr.com/multichain/<key>`), not a bare key. `nalog ankr key set` accepts JSON `{apiKey}`, JSON `{endpoint}`, or a bare URL/key on stdin. The key is the last path segment; the same key works on per-chain paths `rpc.ankr.com/<chain>/<key>` (verified live: bsc chainId 56, balance and transfers). +2 tests.
 
-## 1.5.0 — интеграция Ankr RPC: блокчейн-слой (только чтение)
+## 1.5.0 — Ankr RPC integration: chain layer (read-only)
 
-Добавлено:
+Added:
 
-- `integrations/ankr/` — третья интеграция: баланс адреса (нативный и токен),
-  входящие/исходящие переводы токена по событию Transfer (`eth_getLogs`),
-  chainId/последний блок. Фокус: BSC, USDT BEP20 — что пришло на кошелёк
-  после вывода с биржи.
-- **Ankr требует API-ключ** (публичный доступ закрыт, `-32000 Unauthorized`);
-  бесплатный ключ: https://www.ankr.com/rpc/. Эндпоинт `rpc.ankr.com/<chain>/<key>`.
-- Read-only структурно: белый список 5 JSON-RPC методов (`eth_chainId`,
-  `eth_blockNumber`, `eth_getBalance`, `eth_call`, `eth_getLogs`); методов
-  отправки транзакций нет; приватный ключ кошелька не хранится — Ankr key ≠
-  ключ кошелька, двигать средства код не может.
-- TORPC-негоциация (`Accept-Token-Tier` / `Token-Tier`); дефолт tier 0 — сырые
-  логи гарантируют `transactionHash`/`blockNumber` для txid; Transfer
-  декодируется своими силами (topics/data), нормализация понимает и
-  декодированную форму `args`. Tier 2 — экспериментально через `--tier`.
-- Суммы: base units → `valueDecimal` с учётом decimals токена (USDT BSC = 18).
-- `nalog ankr key set | doctor | balance | transfers`; секция `ankr` в едином
-  `keys.json` либо `ANKR_API_KEY`.
-- Диапазоны блоков: дефолт последние 10000, нарезка по 5000, `--max-chunks` 20,
-  `truncated`.
-- 22 новых юнит-теста (моки). Контракт API бухгалтерии не менялся: 1.1.0.
+- `integrations/ankr/` — third integration: address balance (native and token), incoming/outgoing token transfers via the Transfer event (`eth_getLogs`), chainId and latest block. Focus: BSC, USDT BEP20 — what arrived at the wallet after an exchange withdrawal.
+- **Ankr requires an API key** (public access is closed, `-32000 Unauthorized`); free key: https://www.ankr.com/rpc/. Endpoint `rpc.ankr.com/<chain>/<key>`.
+- Read-only by structure: allowlist of 5 JSON-RPC methods (`eth_chainId`, `eth_blockNumber`, `eth_getBalance`, `eth_call`, `eth_getLogs`); no send-transaction methods; the wallet private key is not stored — an Ankr key is not a wallet key.
+- TORPC negotiation (`Accept-Token-Tier` / `Token-Tier`); default tier 0 so raw logs keep `transactionHash`/`blockNumber` for the txid. Transfer is decoded locally (topics/data); normalization also understands decoded `args`. Tier 2 is experimental via `--tier`.
+- Amounts: base units → `valueDecimal` using token decimals (USDT BSC = 18).
+- `nalog ankr key set | doctor | balance | transfers`; `ankr` section in the shared `keys.json`, or `ANKR_API_KEY`.
+- Block ranges: default last 10000, chunks of 5000, `--max-chunks` 20, `truncated`.
+- 22 new unit tests (mocks). Accounting API contract unchanged: 1.1.0.
 
-## 1.4.1 — убран рабочий swagger-снимок SafeTrade
+## 1.4.1 — dropped the SafeTrade swagger working copy
 
-`integrations/safetrade/swagger.json` удалён: его не читает ни код, ни тесты,
-ни гейты — это рабочий файл разработки, а не часть дистрибутива. Операционные
-факты контракта — в README интеграции; полный swagger доступен по URL.
-`api/openapi.json` остаётся: его читает код в рантайме (валидация тел, типы,
-гейт дрейфа) — это функциональная зависимость пакета.
-Уточнено гео-поведение SafeTrade по живой проверке: Cloudflare режет публичный
-swagger-путь, приватные API-эндпоинты с ключом работают напрямую.
+`integrations/safetrade/swagger.json` was removed: neither code, tests, nor gates read it. It was a development file, not part of the distribution. Operational contract facts live in the integration README; the full swagger is at its URL. `api/openapi.json` stays: the package reads it at runtime (body validation, types, drift gate). SafeTrade geo, verified live: Cloudflare cuts the public swagger path; private API endpoints with a key work directly.
 
-## 1.4.0 — интеграция SafeTrade (только чтение)
+## 1.4.0 — SafeTrade integration (read-only)
 
-Добавлено:
+Added:
 
-- `integrations/safetrade/` — вторая биржевая интеграция по тем же правилам:
-  README.md, код, тесты, снимок контракта `swagger.json` (30 путей).
-- Транспорт SafeTrade (Peatio-стиль): `X-Auth-Apikey` / `X-Auth-Nonce` /
-  `X-Auth-Signature` = hex(HMAC-SHA256(secret, nonce + kid)). Nonce одноразовый
-  (replay protection) — каждая попытка, включая ретраи, получает свежий строго
-  возрастающий nonce; окно ±5 секунд от времени сервера.
-- Белый список из 4 GET-путей: `members/me`, `market/trades`, `account/deposits`,
-  `account/withdraws`. POST-эндпоинтов (orders, withdraws, cancel) в коде нет.
-- У SafeTrade нет эндпоинта прав ключа (аналога Bybit query-api) — read-only
-  гарантируется структурой (только GET из списка); `doctor` проверяет ключ через
-  `members/me`. Ключ просим с минимальными правами и IP-whitelist (нужен 2FA).
+- `integrations/safetrade/` — second exchange integration, same rules: README, code, tests.
+- SafeTrade transport (Peatio style): `X-Auth-Apikey` / `X-Auth-Nonce` / `X-Auth-Signature` = hex(HMAC-SHA256(secret, nonce + kid)). The nonce is single-use (replay protection): every attempt, including retries, gets a fresh strictly increasing nonce; window ±5 seconds from server time.
+- Allowlist of 4 GET paths: `members/me`, `market/trades`, `account/deposits`, `account/withdraws`. No POST endpoints (orders, withdraws, cancel) in the code.
+- SafeTrade has no key-permissions endpoint (unlike Bybit query-api). Read-only is structural (GET allowlist only); `doctor` checks the key via `members/me`. Ask for minimal permissions, an IP whitelist, and 2FA.
 - `nalog safetrade key set | doctor | trades | deposits | withdrawals`.
-- Page/limit пагинация (короткий батч = конец), `--max-pages` 50, `truncated`.
-- `--from`/`--to` → `time_from`/`time_to` в Unix-секундах (конец дня включительно).
-- Ключи — секция `safetrade` в едином `keys.json`; env `SAFETRADE_API_KEY` +
-  `SAFETRADE_API_SECRET`.
-- 18 новых юнит-тестов. Контракт API бухгалтерии не менялся: 1.1.0.
+- Page/limit pagination (a short batch is the end), `--max-pages` 50, `truncated`.
+- `--from`/`--to` → `time_from`/`time_to` in Unix seconds (end of day inclusive).
+- Keys: `safetrade` section in the shared `keys.json`; env `SAFETRADE_API_KEY` + `SAFETRADE_API_SECRET`.
+- 18 new unit tests. Accounting API contract unchanged: 1.1.0.
 
-## 1.3.0 — структура: интеграции отдельно, ключи в одном файле
+## 1.3.0 — layout: integrations separate, keys in one file
 
-Причина: корневой навык описывает только бухгалтерию; сервисов будут сотни —
-каждый живёт в своей папке со своим README, а навык даёт ссылки. Ключи всех
-сервисов — в одном файле, а не по файлу на сервис.
+Reason: the root skill describes only accounting; there will be hundreds of services, each in its own folder with its own README, and the skill only links to them. Keys for every service live in one file, not one file per service.
 
-Изменено:
+Changed:
 
-- `integrations/<сервис>/` — папка на интеграцию: README.md (инструкция),
-  код, тесты. Bybit перенесён из `src/integrations/` в `integrations/bybit/`.
-- Корневой `SKILL.md`: раздел 8 — только ссылки на интеграции; контент Bybit
-  переехал в `integrations/bybit/README.md`.
-- `integrations/README.md` — каталог, правила добавления, единое хранение ключей.
-- **Единый файл ключей** `~/.config/nalog/keys.json` (600), секция на сервис
-  (`nalog`, `bybit`, …). Легаси `api.key`/`bybit.json` читаются как fallback
-  и поглощаются в keys.json при записи.
-- `nalog keys` — какие сервисы настроены (без значений ключей).
-- Сборка: `dist/src/` + `dist/integrations/`, bin `dist/src/cli.js`.
-- Контракт API бухгалтерии не менялся: 1.1.0.
+- `integrations/<service>/` — one folder per integration: README, code, tests. Bybit moved from `src/integrations/` to `integrations/bybit/`.
+- Root `SKILL.md` section 8 is links only; Bybit content moved to `integrations/bybit/README.md`.
+- `integrations/README.md` — catalog, how to add one, shared key storage.
+- **One key file** `~/.config/nalog/keys.json` (600), one section per service (`nalog`, `bybit`, …). Legacy `api.key` / `bybit.json` are a fallback and are absorbed into keys.json on write.
+- `nalog keys` — which services are configured (no key values).
+- Build: `dist/src/` + `dist/integrations/`, bin `dist/src/cli.js`.
+- Accounting API contract unchanged: 1.1.0.
 
-## 1.2.0 — первая биржевая интеграция: Bybit (только чтение)
+## 1.2.0 — first exchange integration: Bybit (read-only)
 
-Добавлено:
+Added:
 
-- `src/integrations/bybit.ts` — транспорт Bybit V5: HMAC-подпись GET, белый список
-  из 4 GET-путей (`user/query-api`, `execution/list`, `asset/deposit/query-record`,
-  `asset/withdraw/query-record`). Торговых/выводных эндпоинтов в коде нет —
-  интеграция структурно не умеет торговать.
+- Bybit V5 transport: HMAC signature for GET, allowlist of 4 GET paths (`user/query-api`, `execution/list`, `asset/deposit/query-record`, `asset/withdraw/query-record`). No trade or withdraw endpoints in the code.
 - `nalog bybit key set | doctor | trades | deposits | withdrawals`.
-- **Ключ строго read-only**: `doctor` и каждая команда данных проверяют ключ через
-  `query-api` (`readOnly=1` и пустые `permissions`); иначе отказ, код 3.
-- Ключ вне репозитория: `~/.config/nalog/bybit.json` (600) либо
-  `BYBIT_API_KEY` + `BYBIT_API_SECRET`. `.gitignore` закрывает `bybit.json`.
-- Cursor-пагинация (`--max-pages`, предохранитель 50 страниц, `truncated` в ответе).
-- Автонарезка диапазона под лимиты API: сделки ≤7 дней, вводы/выводы <30 дней.
-- `--category` (spot/linear/inverse/option), `--coin`, `--symbol`, `--base-coin`,
-  `--withdraw-type` (0/1/2, по умолчанию 2 = все), `--from`/`--to`.
-- `rows` — сырые записи Bybit без пересчёта; бизнес-логику считает сервер бухгалтерии.
-- SKILL.md раздел 8: read-only-предупреждение, создание ключа, команды, перенос
-  фактов в журнал (сделки→swap, вводы/выводы→transfer, статусы завершения).
-- 21 новый юнит-тест (подпись, белый список, retCode→код, read-only-гейт,
-  пагинация, окна дат, хранение ключа, CLI). Всего 53 теста.
+- **Key must be strictly read-only**: `doctor` and every data command check the key via `query-api` (`readOnly=1` and empty `permissions`); otherwise exit 3.
+- Key outside the repo: `~/.config/nalog/bybit.json` (600) or `BYBIT_API_KEY` + `BYBIT_API_SECRET`.
+- Cursor pagination (`--max-pages`, fuse of 50 pages, `truncated` in the response).
+- Automatic range splitting for API limits: trades ≤7 days, deposits/withdrawals <30 days.
+- `--category` (spot/linear/inverse/option), `--coin`, `--symbol`, `--base-coin`, `--withdraw-type` (0/1/2, default 2 = all), `--from`/`--to`.
+- `rows` are raw Bybit records; the accounting server owns business logic.
+- 21 new unit tests. 53 tests total.
 
-Контракт API бухгалтерии не менялся: `1.1.0` (см. `api/CHANGELOG.md`).
+Accounting API contract unchanged: `1.1.0` (see `api/CHANGELOG.md`).
 
-## 1.1.0 — навык стал дистрибутивом
+## 1.1.0 — the skill became a package
 
-Пакет `nalog-miner-skill` с CLI `nalog` вместо прототипов `scripts/*.mjs`.
-Причина: прототипы не были пакетом (нет `package.json`), не имели типов, кодов
-выхода и `--dry-run`, а `journal-entry.mjs` не генерировал `Idempotency-Key` сам —
-защита от дубля сделки была переложена на агента.
+Package `nalog-miner-skill` with the `nalog` CLI, replacing the `scripts/*.mjs` prototypes. The prototypes were not a package (no `package.json`), had no types, exit codes, or `--dry-run`, and `journal-entry.mjs` did not generate `Idempotency-Key` itself — duplicate protection was left to the agent.
 
-Добавлено:
+Added:
 
-- `nalog` — единый CLI: `doctor`, `me`, `balances`, `periods`, `cbr-rate`,
-  `list`, `get`, `add`, `update`, `delete`, `archive`, `restore`, `pending`,
-  `retry`, `call`, `key set`, `version`, `help`.
-- Идемпотентность: ключ генерируется сам на каждую запись; при неизвестном исходе
-  (сеть/5xx) запрос сохраняется в `pending`, и `nalog retry` повторяет его с тем же
-  ключом — дубль не создаётся.
-- Коды выхода: `0` успех · `2` данные/правило · `3` ключ · `4` лимит ·
-  `5` исход неизвестен · `6` ошибка вызова.
+- `nalog` — one CLI: `doctor`, `me`, `balances`, `periods`, `cbr-rate`, `list`, `get`, `add`, `update`, `delete`, `archive`, `restore`, `pending`, `retry`, `call`, `key set`, `version`, `help`.
+- Idempotency: a key is generated for every write; when the outcome is unknown (network/5xx) the request is stored as `pending`, and `nalog retry` repeats it with the same key — no duplicate row.
+- Exit codes: `0` success · `2` data/rule · `3` key · `4` rate limit · `5` outcome unknown · `6` usage error.
 - `--dry-run`, `--idem`, `--query`, `--limit`, `--offset`, `--base-url`, `--yes`.
-- Валидация тела по `api/openapi.json` **до отправки**: обязательные поля, типы
-  (суммы строками), перечисления, лишние ключи.
-- `doctor`: ключ и его права, версия контракта против сервера, подписка,
-  граница закрытых периодов.
-- Ключ вне репозитория: `~/.config/nalog/api.key` (600) через `nalog key set`,
-  либо `NALOG_API_KEY`. `.gitignore` закрывает `*.key`, `keys/`, `.env*`.
-- `scripts/check-contract.mjs` — гейт дрейфа снимка против живого API.
-- Типы из контракта (`openapi-typescript`), 32 юнит-теста.
-- `install/{openclaw,claude-code,universal}.md` ставят **CLI и навык**, а не один файл.
+- Body validation against `api/openapi.json` **before send**: required fields, types (amounts as strings), enums, extra keys.
+- `doctor`: key and its mode, contract version against the server, subscription, closed-period boundary.
+- Key outside the repo: `~/.config/nalog/api.key` (600) via `nalog key set`, or `NALOG_API_KEY`.
+- `scripts/check-contract.mjs` — snapshot drift gate against the live API.
+- Types from the contract (`openapi-typescript`), 32 unit tests.
+- `install/{openclaw,claude-code,universal}.md` install **the CLI and the skill**, not a single file.
 
-Исправлено в правилах навыка (проверено живыми вызовами, старая дока врала):
+Skill rules fixed (verified by live calls; the old docs were wrong):
 
-- `toWalletId` **обязателен всегда**, включая биржу, и должен относиться к
-  выбранному сервису и активу. Раньше было написано «можно не указывать».
-- `txid` обязателен для `mining` и `transfer`, а также для `swap` с кошелька.
+- `toWalletId` is **always required**, including an exchange, and must belong to the chosen service and asset.
+- `txid` is required for `mining` and `transfer`, and for a `swap` from a wallet.
 
-Удалено: `scripts/lib/client.mjs`, `scripts/cbr-rate.mjs`, `scripts/journal-entry.mjs`.
+Removed: `scripts/lib/client.mjs`, `scripts/cbr-rate.mjs`, `scripts/journal-entry.mjs`.
 
-Контракт API: `1.1.0` (см. `api/CHANGELOG.md`).
+API contract: `1.1.0` (see `api/CHANGELOG.md`).

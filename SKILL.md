@@ -1,121 +1,122 @@
 ---
-name: crypto-buhgalteria
+name: nalog-miner-skill
 description: >-
-  Учёт майнинга в «Крипто Бухгалтерия» (https://nalogminer.ru): добыча, переводы,
-  обмены, продажи за рубли, показания электросчётчиков. Используй, когда человек
-  говорит «добыл», «отправил на биржу», «продал», «вывел», «внеси показания».
-  Интеграции бирж и сервисов — отдельные README в integrations/ (раздел 8).
+  Mining accounting in Crypto Accounting (https://nalogminer.ru): mining,
+  transfers, swaps, fiat sales, electricity meter readings. Use when the human
+  says they mined, sent to an exchange, sold, withdrew, or wants meter readings
+  recorded. Exchange and service integrations live in integrations/ (section 8).
 api_version: "1.2.0"
 repository: https://github.com/GRinvest/nalog-miner-skill
 ---
 
-# Крипто Бухгалтерия — навык агента
+# Crypto Accounting — agent skill
 
-Работай через CLI `nalog` из этого репозитория. **Не пиши свой HTTP-клиент и не
-ходи curl'ом**: идемпотентность, повторы после сбоя и коды ошибок уже сделаны.
-Своя обёртка = риск записать сделку дважды.
+Work through the `nalog` CLI from this repository. **Do not write your own HTTP
+client and do not use curl**: idempotency, retries after failure, and exit codes
+are already implemented. A custom wrapper risks recording the same deal twice.
 
-## 1. Установка (один раз)
+## 1. Install (once)
 
 ```bash
-npm i -g github:GRinvest/nalog-miner-skill    # Node >= 20, сборка выполняется сама
-nalog version                                # {"package":"1.3.0","api":"1.1.0"}
+npm i -g github:GRinvest/nalog-miner-skill    # Node >= 20, build runs automatically
+nalog version                                # {"package":"1.6.0","api":"1.2.0"}
 ```
 
-Без глобальной установки:
+Without a global install:
 
 ```bash
 git clone git@github.com:GRinvest/nalog-miner-skill.git && cd nalog-miner-skill
-npm install                                  # соберёт dist/
-node dist/src/cli.js doctor                      # дальше все команды так же
+npm install                                  # builds dist/
+node dist/src/cli.js doctor                 # every other command the same way
 ```
 
-## 2. Ключ и проверка готовности
+## 2. Key and readiness
 
-Ключ создаёт **человек**: кабинет → Настройки → API. Вид `cb_live_…`.
-Никогда не выдумывай ключ. Если ключа нет — попроси человека создать и передать.
+The **human** creates the key: cabinet → Settings → API. Shape: `cb_live_…`.
+Never invent a key. If there is no key, ask the human to create one and pass it.
 
 ```bash
-printf '%s' "$KEY" | nalog key set     # кладёт в ~/.config/nalog/keys.json (секция nalog), права 600
-nalog doctor                           # ключ, версия API, подписка, закрытые периоды
+printf '%s' "$KEY" | nalog key set     # ~/.config/nalog/keys.json (nalog section), mode 600
+nalog doctor                           # key, API version, subscription, closed periods
 ```
 
-`doctor` сверяет версию контракта навыка с сервером. Если он говорит «обнови
-навык» — обнови репозиторий и повтори; не работай на устаревшем контракте.
+`doctor` compares the skill contract version with the server. If it says "update
+the skill", update the repository and retry; do not work against a stale contract.
 
-Ключ живёт вне репозитория. Не кладй его в файлы проекта, в аргументы команд
-(видны в `ps` и истории) и в логи. Альтернатива файлу — `NALOG_API_KEY`.
+The key lives outside the repository. Do not put it in project files, command
+arguments (visible in `ps` and shell history), or logs. Alternative: `NALOG_API_KEY`.
 
-**Все ключи всех сервисов — в одном файле** `~/.config/nalog/keys.json` (600),
-секция на сервис (`nalog`, `bybit`, …). `nalog keys` показывает, какие сервисы
-настроены, без значений ключей.
+**Every key for every service lives in one file** `~/.config/nalog/keys.json` (600),
+one section per service (`nalog`, `bybit`, …). `nalog keys` lists configured
+services without printing key values.
 
-## 3. Как читать результат
+## 3. How to read a result
 
-- `stdout` — JSON: успех это ответ сервера, `--dry-run` это то, что было бы отправлено.
+- `stdout` — JSON: success is the server response; `--dry-run` is what would have been sent.
 - `stderr` — `{"error":{"message":"…","status":422,"exit":2}}`.
-- Ветвись **по коду выхода**, а не по тексту:
+- Branch **on the exit code**, not on the message text:
 
-| Код | Значение | Что делать |
+| Code | Meaning | What to do |
 |---|---|---|
-| 0 | успех | продолжить |
-| 2 | данные / бизнес-правило (422, 404, 409) | прочитать `message` — это текст правила на русском; исправить данные или спросить человека |
-| 3 | ключ (401, 403) | ключ неверен, отозван или только для чтения — попросить человека |
-| 4 | лимит (429) | подождать; CLI уже уважает `Retry-After` |
-| 5 | **исход неизвестен** (сеть/5xx) | только `nalog retry` — НЕ повторять `add` |
-| 6 | ошибка вызова | исправить команду/тело, в сеть ничего не ушло |
+| 0 | success | continue |
+| 2 | data / business rule (422, 404, 409) | read `message` — the rule text (often Russian, from the server); fix the data or ask the human |
+| 3 | key (401, 403) | key is wrong, revoked, or read-only — ask the human |
+| 4 | rate limit (429) | wait; the CLI already honors `Retry-After` |
+| 5 | **outcome unknown** (network/5xx) | only `nalog retry` — do NOT repeat `add` |
+| 6 | usage error | fix the command/body; nothing was sent |
 
-Код 5 — особый: запрос мог дойти до сервера. `nalog retry` повторяет его с тем же
-`Idempotency-Key`, поэтому дубль сделки не создастся. Новый `add` создаст новую запись.
+Code 5 is special: the request may have reached the server. `nalog retry` repeats
+it with the same `Idempotency-Key`, so it cannot create a duplicate deal. A new
+`add` would create a new row.
 
-## 4. Правила предметной области
+## 4. Domain rules
 
-Проверено живыми вызовами API, не по документации:
+Verified by live API calls, not from docs:
 
-1. **Суммы и количества — строки**: `"32.5"`, не `32.5`. Деньги — рубли. CLI отклонит число до отправки.
-2. **Даты** — `ГГГГ-ММ-ДД`.
-3. **Кошелёк обязателен всегда**, включая биржу, и должен относиться к выбранному сервису и активу. Иначе `422 Кошелёк должен относиться к выбранным сервису и активу`. Смотри `nalog list services` и `nalog list wallets`.
-4. **`txid` обязателен** для `mining` и `transfer`, а также для `swap`, если отдаёшь с кошелька. У добычи это txid выплаты — он попадает в отчёт ФНС. Без него `422 Укажите txid выплаты`.
-5. **Добыча**: нужны оба курса — `rateUsdt` (цена монеты в USDT на дату) и `rateCbr` (курс ЦБ USD/RUB). Курс ЦБ бери **только у сервера**: `nalog cbr-rate ГГГГ-ММ-ДД`. Не ходи на cbr.ru и не выдумывай курс.
-6. **Продажа за рубли** (`type: "fiat"`): обязателен `rubReceived` — сколько рублей **фактически** пришло на карту, и `toBankId` из `nalog list banks`. Курсы не нужны, себестоимость посчитает сервер.
-7. **Перед списанием** — `nalog balances`. Списать больше остатка нельзя: `422 Нельзя списать больше, чем есть на балансе. Доступно …`.
-8. **Закрытый период менять нельзя**: `nalog periods` → `boundary` (`год*100+месяц`). Записи этого периода и раньше сервер отклонит. Открывает период только человек в кабинете.
-9. **Удаление — только по явной просьбе человека.** CLI требует `--yes`. Правка и удаление пересчитывают балансы и налоги автоматически.
-10. **Отчёты ФНС/НДФЛ и настройки** человек делает сам в кабинете — агент туда не лезет.
+1. **Amounts and quantities are strings**: `"32.5"`, not `32.5`. Money is rubles. The CLI rejects a number before sending.
+2. **Dates** — `YYYY-MM-DD`.
+3. **A wallet is always required**, including an exchange, and it must belong to the chosen service and asset. Otherwise `422` (wallet must belong to the selected service and asset). See `nalog list services` and `nalog list wallets`.
+4. **`txid` is required** for `mining` and `transfer`, and for `swap` when sending from a wallet. For mining it is the payout txid — it goes into the tax report. Without it the server rejects the row.
+5. **Mining**: both rates are required — `rateUsdt` (coin price in USDT on the date) and `rateCbr` (CBR USD/RUB rate). Take the CBR rate **only from the server**: `nalog cbr-rate YYYY-MM-DD`. Do not call cbr.ru and do not invent a rate.
+6. **Fiat sale** (`type: "fiat"`): `rubReceived` is required — how many rubles **actually** arrived on the card — and `toBankId` from `nalog list banks`. Rates are not needed; the server computes cost basis.
+7. **Before a debit** — `nalog balances`. You cannot debit more than the balance.
+8. **A closed period cannot be changed**: `nalog periods` → `boundary` (`year*100+month`). The server rejects rows in that period and earlier. Only the human opens a period in the cabinet.
+9. **Delete only when the human explicitly asks.** The CLI requires `--yes`. Edit and delete recompute balances and taxes automatically.
+10. **Tax reports and settings** are done by the human in the cabinet — the agent does not touch them.
 
-## 5. Сценарии
+## 5. Scenarios
 
-### «Добыл 32 PEARL на биржу»
+### "Mined 32 PEARL to an exchange"
 
 ```bash
-nalog list assets      # найти монету: ticker + network → assetId
-nalog list pools       # пул → fromPoolId
-nalog list services    # биржа/кошелёк → toServiceId
-nalog list wallets     # кошелёк этого сервиса и актива → toWalletId
+nalog list assets      # find the coin: ticker + network → assetId
+nalog list pools       # pool → fromPoolId
+nalog list services    # exchange/wallet → toServiceId
+nalog list wallets     # wallet of that service and asset → toWalletId
 nalog cbr-rate 2026-12-01
 nalog add journal --json '{
   "opDate":"2026-12-01","type":"mining",
   "assetId":1,"fromPoolId":1,"toServiceId":1,"toWalletId":1,
   "quantity":"32","rateUsdt":"1.92","rateCbr":"82.3692",
-  "txid":"<txid выплаты>"
+  "txid":"<payout txid>"
 }'
 ```
 
-`rateUsdt` — цена монеты в USDT на дату добычи: спроси человека или возьми из его слов.
-Нет монеты/пула/кошелька в справочнике — создай: `nalog add assets --json '{"ticker":"PEARL","fullName":"Pearl","network":"Mainnet"}'`.
+`rateUsdt` is the coin price in USDT on the mining date: ask the human or take it from their words.
+If the coin/pool/wallet is missing from the catalog, create it: `nalog add assets --json '{"ticker":"PEARL","fullName":"Pearl","network":"Mainnet"}'`.
 
-### «Отправил на другой кошелёк»
+### "Sent to another wallet"
 
 ```bash
 nalog balances
 nalog add journal --json '{
   "opDate":"2026-12-01","type":"transfer","assetId":1,"quantity":"10",
   "fromServiceId":1,"fromWalletId":1,"toServiceId":2,"toWalletId":2,
-  "txid":"<txid перевода>"
+  "txid":"<transfer txid>"
 }'
 ```
 
-### «Продал за рубли»
+### "Sold for rubles"
 
 ```bash
 nalog balances
@@ -126,20 +127,20 @@ nalog add journal --json '{
 }'
 ```
 
-### «Обменял PEARL на USDT»
+### "Swapped PEARL for USDT"
 
 ```bash
 nalog add journal --json '{
   "opDate":"2026-12-01","type":"swap","assetId":1,"quantity":"10",
   "toAssetId":2,"toQuantity":"19.2",
   "fromServiceId":1,"fromWalletId":1,"toServiceId":1,"toWalletId":2,
-  "txid":"<txid, если отдаёшь с кошелька>"
+  "txid":"<txid, if sending from a wallet>"
 }'
 ```
 
-Курс обмена сервер посчитает из количеств.
+The server computes the swap rate from the quantities.
 
-### «Внеси показания счётчика»
+### "Record meter readings"
 
 ```bash
 nalog list meters
@@ -149,24 +150,24 @@ nalog add power --json '{
 }'
 ```
 
-### «Прикрепи чек к выводу в рубли» / «Фото табло к показанию»
+### "Attach a receipt to a fiat withdrawal" / "Photo of the meter display"
 
-Вложения — доказательство связи с реальным миром: чек (PDF/скан/фото) у вывода
-в фиат и фото табло у показания счётчика. У остальных сделок вложений нет.
+Attachments are real-world evidence: a receipt (PDF/scan/photo) on a fiat
+withdrawal, and a display photo on a meter reading. Other deals have no attachments.
 
 ```bash
-# файл из чата сохрани во временный файл, затем:
-nalog attach --journal 42 --file /tmp/chek.pdf
-nalog attach --meter 3 --year 2026 --month 12 --file /tmp/tablo.png
+# save the chat file to a temp path, then:
+nalog attach --journal 42 --file /tmp/receipt.pdf
+nalog attach --meter 3 --year 2026 --month 12 --file /tmp/display.png
 nalog attachments --journal 42
-nalog attachment-file --id 7 --out /tmp/chek.pdf
+nalog attachment-file --id 7 --out /tmp/receipt.pdf
 ```
 
-Лимиты: 5 файлов на запись, 10 МБ каждый; PDF, PNG, JPEG, WEBP, GIF, MP4, WEBM.
-Сервер проверяет содержимое по magic bytes. Закрытый период вложения не принимает
-(код 2). Удаление — `nalog attachment-delete --id 7 --yes`, только по просьбе человека.
+Limits: 5 files per record, 10 MB each; PDF, PNG, JPEG, WEBP, GIF, MP4, WEBM.
+The server checks content by magic bytes. A closed period rejects attachments
+(exit 2). Delete with `nalog attachment-delete --id 7 --yes`, only when the human asks.
 
-## 6. Команды
+## 6. Commands
 
 ```bash
 nalog doctor | me | balances | periods
@@ -174,52 +175,52 @@ nalog cbr-rate 2026-12-01
 nalog list journal --query type=mining --query year=2026 --limit 50
 nalog list assets|pools|services|wallets|banks|meters|power
 nalog get journal 42
-nalog add journal --json '{…}'          # или --file draft.json, или JSON в stdin
+nalog add journal --json '{…}'          # or --file draft.json, or JSON on stdin
 nalog update journal 42 --json '{…}'
 nalog delete journal 42 --yes
-nalog archive 3 | nalog restore 3       # счётчик
-nalog attach --journal 42 --file чек.pdf   # вложение к выводу в фиат
-nalog attach --meter 3 --year 2026 --month 12 --file табло.png
-nalog attachments --journal 42             # список вложений
-nalog attachment-file --id 7 --out чек.pdf # скачать
+nalog archive 3 | nalog restore 3       # meter
+nalog attach --journal 42 --file receipt.pdf
+nalog attach --meter 3 --year 2026 --month 12 --file display.png
+nalog attachments --journal 42
+nalog attachment-file --id 7 --out receipt.pdf
 nalog attachment-delete --id 7 --yes
-nalog pending | nalog retry             # незавершённый запрос и его безопасный повтор
-nalog call GET /journal --query limit=5 # любой путь контракта, если команды не хватает
+nalog pending | nalog retry             # unfinished request and its safe retry
+nalog call GET /journal --query limit=5 # any contract path when no command fits
 nalog add journal --json '{…}' --dry-run
 nalog keys | version | help
 ```
 
-Флаги: `--json` `--file` `--query k=v` `--limit` `--offset` `--idem KEY` `--dry-run` `--base-url URL` `--yes`.
-Вложения: `--journal ID` `--meter ID` `--year Y` `--month M` `--out PATH` `--name NAME`.
+Flags: `--json` `--file` `--query k=v` `--limit` `--offset` `--idem KEY` `--dry-run` `--base-url URL` `--yes`.
+Attachments: `--journal ID` `--meter ID` `--year Y` `--month M` `--out PATH` `--name NAME`.
 
-`Idempotency-Key` генерируется сам на каждую запись. Явный `--idem` нужен, только
-если ты сознательно повторяешь тот же запрос.
+`Idempotency-Key` is generated automatically for every write. Pass `--idem` only
+when you intentionally repeat the same request.
 
-## 7. Когда что-то не сходится
+## 7. When something does not add up
 
-1. `nalog doctor` — ключ, версия контракта, подписка, граница периодов.
-2. `nalog pending` — есть ли незавершённая запись; если да, `nalog retry`.
-3. Код 2 — прочитай текст правила и исправь данные; не подгоняй числа наугад.
-4. Полный контракт: `api/openapi.json` (снимок с прода) и `GET /openapi.json`.
+1. `nalog doctor` — key, contract version, subscription, period boundary.
+2. `nalog pending` — is there an unfinished write; if yes, `nalog retry`.
+3. Exit 2 — read the rule text and fix the data; do not invent numbers.
+4. Full contract: `api/openapi.json` (snapshot from production) and `GET /openapi.json`.
 
-Лимит API: 120 запросов в минуту на ключ.
+API limit: 120 requests per minute per key.
 
-## 8. Интеграции сервисов (биржи, пулы, блокчейны)
+## 8. Service integrations (exchanges, pools, chains)
 
-Этот навык описывает ТОЛЬКО бухгалтерию. Интеграции — отдельные сервисы, каждый
-в своей папке `integrations/<сервис>/` со своим README. Не дописывай интеграции
-в этот файл и не изобретай свой клиент для сервиса — читай его README.
+This skill describes ONLY the accounting app. Integrations are separate services,
+each in `integrations/<service>/` with its own README. Do not add integration
+content to this file and do not invent a client for a service — read its README.
 
-Каталог и правила добавления: [`integrations/README.md`](integrations/README.md).
+Catalog and rules for adding one: [`integrations/README.md`](integrations/README.md).
 
-| Сервис | Что умеет | README |
+| Service | What it does | README |
 |---|---|---|
-| Bybit | только чтение: история сделок, вводов, выводов; ключ строго read-only | [`integrations/bybit/README.md`](integrations/bybit/README.md) |
-| SafeTrade | только чтение: история сделок, вводов, выводов; ключ с минимальными правами | [`integrations/safetrade/README.md`](integrations/safetrade/README.md) |
-| Ankr RPC | блокчейн, только чтение: баланс и переводы токена по адресу (BSC, USDT BEP20); нужен API-ключ Ankr | [`integrations/ankr/README.md`](integrations/ankr/README.md) |
+| Bybit | read-only: trade, deposit, and withdrawal history; key must be strictly read-only | [`integrations/bybit/README.md`](integrations/bybit/README.md) |
+| SafeTrade | read-only: trade, deposit, and withdrawal history; key with minimal permissions | [`integrations/safetrade/README.md`](integrations/safetrade/README.md) |
+| Ankr RPC | chain, read-only: address balance and token transfers (BSC, USDT BEP20); needs an Ankr API key | [`integrations/ankr/README.md`](integrations/ankr/README.md) |
 
-Когда человек говорит «возьми историю с Bybit» (или другого сервиса) — открой
-README интеграции и работай по нему. Команды интеграций встроены в тот же CLI
-(`nalog bybit …`). Ключи всех сервисов — в одном файле `~/.config/nalog/keys.json`
-(секция на сервис, права 600, вне репозитория); `nalog keys` показывает, какие
-сервисы настроены, без значений ключей.
+When the human says "pull history from Bybit" (or another service) — open that
+integration README and follow it. Integration commands are the same CLI
+(`nalog bybit …`). Keys for all services live in one file `~/.config/nalog/keys.json`
+(one section per service, mode 600, outside the repo); `nalog keys` lists configured
+services without printing key values.
