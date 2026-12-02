@@ -5,7 +5,7 @@ description: >-
   transfers, swaps, fiat sales, electricity meter readings. Use when the human
   says they mined, sent to an exchange, sold, withdrew, or wants meter readings
   recorded. Exchange and service integrations live in integrations/ (section 8).
-api_version: "1.2.0"
+api_version: "1.3.0"
 repository: https://github.com/GRinvest/nalog-miner-skill
 ---
 
@@ -31,7 +31,7 @@ or manually:
 git clone --depth 1 https://github.com/GRinvest/nalog-miner-skill.git /opt/nalog-miner-skill
 chmod +x /opt/nalog-miner-skill/dist/src/cli.js
 ln -sf /opt/nalog-miner-skill/dist/src/cli.js /usr/local/bin/nalog
-nalog version                                # {"package":"<package.json>","api":"1.2.0"}
+nalog version                                # {"package":"<package.json>","api":"1.3.0"}
 ```
 
 Verify before anything else: `readlink -f "$(command -v nalog)"` must print an existing
@@ -177,6 +177,12 @@ nalog add power --json '{
 
 An empty `items` list from `nalog list power` is normal: no readings yet, not a
 failed integration.
+
+To fix a month, use `nalog update power` with the same key fields: PUT edits the
+existing month instead of creating one. Existing attachments are kept unless the
+body carries a `files` array, so an edit without `files` never drops the display
+photo. Numbers are accepted for `meterStart`/`meterEnd`/`miningKwh` and are sent
+as strings (`nalog schema power` shows the field table).
 
 ### "Attach a receipt to a fiat withdrawal" / "Photo of the meter display"
 

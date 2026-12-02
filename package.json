@@ -1,6 +1,6 @@
 {
   "name": "nalog-miner-skill",
-  "version": "1.6.5",
+  "version": "1.7.0",
   "description": "Agent skill and CLI for Crypto Accounting (nalogminer.ru): mining, transfers, swaps, fiat sales, meter readings.",
   "license": "MIT",
   "type": "module",

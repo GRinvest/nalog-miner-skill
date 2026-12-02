@@ -21,7 +21,7 @@ test("version returns JSON with the contract version", () => {
   const r = run(["version"]);
   assert.equal(r.status, 0);
   const body = JSON.parse(r.stdout);
-  assert.equal(body.api, "1.2.0");
+  assert.equal(body.api, "1.3.0");
   assert.ok(body.package);
 });
 
@@ -72,6 +72,27 @@ test("dry-run does not hit the network and shows the request", () => {
   assert.equal(body.method, "POST");
   assert.match(body.url, /\/journal$/);
   assert.match(body.idempotencyKey, /^[0-9a-f-]{36}$/);
+});
+
+test("update power sends PUT /power without id and stringifies numbers", () => {
+  const r = run(
+    ["update", "power", "--json", '{"meterId":1,"year":2026,"month":12,"readDate":"2026-12-31","meterStart":1000,"meterEnd":1500,"miningKwh":480}', "--dry-run"],
+    { env: { NALOG_API_KEY: "cb_live_test" } },
+  );
+  assert.equal(r.status, 0);
+  const body = JSON.parse(r.stdout);
+  assert.equal(body.method, "PUT");
+  assert.match(body.url, /\/power$/);
+  assert.equal(body.body.meterStart, "1000");
+  assert.equal(body.body.miningKwh, "480");
+});
+
+test("schema power lists fields and the attachments-preserved rule", () => {
+  const r = run(["schema", "power"]);
+  assert.equal(r.status, 0);
+  const body = JSON.parse(r.stdout);
+  assert.ok(body.fields.some((f) => f.name === "files" && /keep existing/.test(f.required)));
+  assert.match(body.hint, /PUT/);
 });
 
 test("delete without --yes is exit 6", () => {

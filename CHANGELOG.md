@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.7.0 — power edits keep attachments; deletion names the blocking row
+
+API 1.3.0 adds `PUT /power`. `nalog update power` edits an existing month instead
+of creating one and keeps existing attachments when the body has no `files`
+array — previously a repeated `add power` silently dropped the display photo.
+Meter readings accept numbers and are stringified before sending. Deleting a
+journal row that a later row depends on now returns the blocking id together
+with the "delete newest-first" rule, instead of a generic balance message. The
+electricity table sums start/end readings across meters instead of showing
+dashes when several meters are selected.
+
 ## 1.6.5 — install without npm
 
 `npm i -g github:...` is documented as broken: npm 11 exits 0 and prints

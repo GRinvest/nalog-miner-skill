@@ -153,7 +153,10 @@ Write (Idempotency-Key is generated automatically):
   nalog add journal --json '{"opDate":"2026-12-01","type":"mining",...}'
   echo '{"ticker":"PEARL","fullName":"Pearl","network":"PEARL"}' | nalog add assets
   nalog update journal 42 --file draft.json
+  nalog update power --json '{"meterId":1,"year":2026,"month":12,"readDate":"2026-12-31","meterStart":"1000","meterEnd":"1500","miningKwh":"480"}'
+                                        # PUT /power edits the month; files omitted = photos kept
   nalog delete journal 42 --yes         # only when the human explicitly asks
+                                        # delete newest-first: the server names the blocking id (#N)
   nalog archive 3 | nalog restore 3     # meter
 
 Attachments (meter readings and fiat withdrawals only; PDF/photo/video up to 10 MB, 5 per record):
@@ -191,6 +194,7 @@ Other:
   nalog call GET /journal --query limit=5
   nalog add journal --json '...' --dry-run
   nalog schema journal                # field / type / required by operation type
+  nalog schema power                  # meter readings: strings, files optional (kept when omitted)
   nalog keys [--check] | nalog skill check --dir PATH | nalog skill install --workspace PATH | version | help
 
 Flags: --json --file --query k=v --limit --offset --idem KEY --dry-run --base-url URL --yes
@@ -311,7 +315,7 @@ async function run() {
             if (!name)
                 throw new UsageError(`name a resource: ${resourceNames().join(", ")}`);
             const r = assertMethod(name, "POST");
-            const body = validateDraft(name, await readBody(args.flags));
+            const body = validateDraft(name, coercePowerNumbers(name, await readBody(args.flags)));
             if (name === "journal")
                 assertJournalRules(body);
             out(await client(args.flags).post(r.path, { body, dryRun, idempotencyKey: idem }));
@@ -322,11 +326,12 @@ async function run() {
             if (!name)
                 throw new UsageError(`name a resource: ${resourceNames().join(", ")}`);
             const r = assertMethod(name, "PUT");
-            const id = parseId(args.positional[2]);
-            const body = validateDraft(name, await readBody(args.flags));
+            const body = validateDraft(name, coercePowerNumbers(name, await readBody(args.flags)));
             if (name === "journal")
                 assertJournalRules(body);
-            out(await client(args.flags).put(`${r.path}/${id}`, { body, dryRun, idempotencyKey: idem }));
+            // power is keyed by meterId/year/month, not by id: PUT /power edits the month.
+            const target = r.id ? `${r.path}/${parseId(args.positional[2])}` : r.path;
+            out(await client(args.flags).put(target, { body, dryRun, idempotencyKey: idem }));
             return EXIT.ok;
         }
         case "delete": {
@@ -516,15 +521,45 @@ const JOURNAL_FIELDS = [
 ];
 async function runSchema(args) {
     const resource = args.positional[1] ?? "";
-    if (resource !== "journal") {
-        throw new UsageError("use: nalog schema journal (journal is the only resource with local rules)");
+    if (resource === "journal") {
+        out({
+            resource: "journal",
+            fields: JOURNAL_FIELDS,
+            hint: "same rules as the local dry-run; the server can still reject catalog mismatches with exit 2",
+        });
+        return EXIT.ok;
     }
-    out({
-        resource: "journal",
-        fields: JOURNAL_FIELDS,
-        hint: "same rules as the local dry-run; the server can still reject catalog mismatches with exit 2",
-    });
-    return EXIT.ok;
+    if (resource === "power") {
+        out({
+            resource: "power",
+            fields: [
+                { name: "meterId", type: "integer id", required: "always" },
+                { name: "year", type: "integer", required: "always" },
+                { name: "month", type: "integer 1-12", required: "always" },
+                { name: "readDate", type: "YYYY-MM-DD", required: "yes, unless empty:true" },
+                { name: "meterStart", type: "string number", required: "yes; numbers are accepted and stringified" },
+                { name: "meterEnd", type: "string number", required: "yes; must be >= meterStart" },
+                { name: "miningKwh", type: "string number", required: "yes; must be <= meterEnd - meterStart" },
+                { name: "comment", type: "string", required: "no" },
+                { name: "files", type: "[{name,mime,dataUrl}]", required: "no; omit to keep existing attachments" },
+                { name: "empty", type: "boolean", required: "no; true clears the month" },
+            ],
+            hint: "POST creates or overwrites; PUT edits an existing month and keeps attachments when files is omitted",
+        });
+        return EXIT.ok;
+    }
+    throw new UsageError("use: nalog schema journal | nalog schema power");
+}
+/** power readings are strings on the server; numbers are accepted here and stringified. */
+function coercePowerNumbers(name, body) {
+    if (name !== "power")
+        return body;
+    const next = { ...body };
+    for (const key of ["meterStart", "meterEnd", "miningKwh"]) {
+        if (typeof next[key] === "number")
+            next[key] = String(next[key]);
+    }
+    return next;
 }
 async function runSkillInstall(args) {
     const ws = str(args.flags, "workspace");

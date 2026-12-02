@@ -52,7 +52,7 @@ export const RESOURCES: Record<string, ResourceSpec> = {
   wallets: { path: "/wallets", id: true, methods: ["GET", "POST", "PUT", "DELETE"], draft: "WalletDraft" },
   banks: { path: "/banks", id: false, methods: ["GET"] },
   meters: { path: "/meters", id: true, methods: ["GET", "POST", "PUT", "DELETE"], draft: "MeterDraft" },
-  power: { path: "/power", id: false, methods: ["GET", "POST"], draft: "PowerDraft" },
+  power: { path: "/power", id: false, methods: ["GET", "POST", "PUT"], draft: "PowerDraft" },
 };
 
 export function resourceNames(): string[] {
