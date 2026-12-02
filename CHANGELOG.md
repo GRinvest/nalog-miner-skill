@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.6.0 — вложения: чек к выводу в фиат, фото табло к показанию
+
+Контракт API 1.2.0 (снимок обновлён с прода, 25 путей). Вложения — только у
+показаний счётчика и продажи за рубли: доказательство для налоговой и электриков.
+
+- `nalog attach --journal ID --file чек.pdf` / `--meter ID --year Y --month M --file табло.png`:
+  mime по расширению, лимит 10 МБ на клиенте, dataUrl строится сам, Idempotency-Key сам.
+- `nalog attachments --journal ID | --meter ID --year Y --month M` — список.
+- `nalog attachment-file --id N --out путь` — бинарное скачивание (новый `client.download`).
+- `nalog attachment-delete --id N --yes`.
+- SKILL.md: сценарий «Прикрепи чек/фото», api_version 1.2.0.
+- 14 новых тестов (транспорт + валидация CLI). Контракт совпадает с продом.
+
 ## 1.5.1 — Ankr key set принимает эндпоинт-URL
 
 Дашборд Ankr выдаёт эндпоинт-URL с зашитым ключом (`rpc.ankr.com/multichain/<key>`),

@@ -6,7 +6,8 @@
  * stderr: JSON {error:{message,status,exit}}.
  * Код выхода: 0 успех · 2 данные/правило · 3 ключ · 4 лимит · 5 исход неизвестен · 6 ошибка вызова.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
+import { basename } from "node:path";
 import {
   KEY_PREFIX,
   baseUrl,
@@ -154,6 +155,40 @@ function listQuery(args: Args): Record<string, string | number | undefined> {
   return q;
 }
 
+const ATTACHMENT_MIME: Record<string, string> = {
+  ".pdf": "application/pdf",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
+};
+
+function mimeOf(path: string): string {
+  const dot = path.lastIndexOf(".");
+  const ext = dot >= 0 ? path.slice(dot).toLowerCase() : "";
+  const mime = ATTACHMENT_MIME[ext];
+  if (!mime) throw new UsageError(`неизвестное расширение «${ext}»: допустимы pdf, png, jpg, jpeg, webp, gif, mp4, webm`);
+  return mime;
+}
+
+/** Цель вложения: журнал (только fiat проверит сервер) или показание счётчика. */
+function attachmentTarget(flags: Flags): { path: string; query?: Record<string, string> } {
+  const journal = str(flags, "journal");
+  const meter = str(flags, "meter");
+  if (journal !== undefined && meter !== undefined) throw new UsageError("выбери одно: --journal ID или --meter ID");
+  if (journal !== undefined) return { path: `/journal/${parseId(journal)}/attachments` };
+  if (meter !== undefined) {
+    const year = str(flags, "year");
+    const month = str(flags, "month");
+    if (year === undefined || month === undefined) throw new UsageError("--meter требует --year и --month");
+    return { path: `/meters/${parseId(meter)}/attachments`, query: { year, month } };
+  }
+  throw new UsageError("нужен --journal ID или --meter ID --year Y --month M");
+}
+
 const HELP = `nalog — учёт майнинга «Крипто Бухгалтерия» (https://nalogminer.ru)
 
 Первый запуск:
@@ -174,6 +209,13 @@ const HELP = `nalog — учёт майнинга «Крипто Бухгалт�
   nalog update journal 42 --file draft.json
   nalog delete journal 42 --yes         # только по явной просьбе человека
   nalog archive 3 | nalog restore 3     # счётчик
+
+Вложения (только показания счётчика и вывод в фиат; PDF/фото/видео до 10 МБ, 5 на запись):
+  nalog attach --journal 42 --file чек.pdf        # чек к продаже за рубли
+  nalog attach --meter 3 --year 2026 --month 12 --file табло.png
+  nalog attachments --journal 42                  # список вложений
+  nalog attachment-file --id 7 --out чек.pdf      # скачать файл
+  nalog attachment-delete --id 7 --yes            # только по явной просьбе человека
 
 Сбой и повтор:
   nalog pending                         # незавершённый запрос, если есть
@@ -364,6 +406,50 @@ async function run(): Promise<number> {
       out(
         await client(args.flags).post(`/meters/${id}/${cmd}`, { dryRun, idempotencyKey: idem }),
       );
+      return EXIT.ok;
+    }
+
+    case "attach": {
+      const file = str(args.flags, "file");
+      if (!file) throw new UsageError("нужен --file путь к PDF/фото");
+      const target = attachmentTarget(args.flags);
+      let buf: Buffer;
+      try {
+        buf = readFileSync(file);
+      } catch {
+        throw new UsageError(`не удалось прочитать файл: ${file}`);
+      }
+      if (buf.length === 0) throw new UsageError("пустой файл");
+      if (buf.length > 10_000_000) throw new UsageError("файл больше 10 МБ");
+      const mime = mimeOf(file);
+      const name = str(args.flags, "name") ?? basename(file);
+      const body = { name, mime, dataUrl: `data:${mime};base64,${buf.toString("base64")}` };
+      out(await client(args.flags).post(target.path, { body, query: target.query, dryRun, idempotencyKey: idem }));
+      return EXIT.ok;
+    }
+
+    case "attachments": {
+      const target = attachmentTarget(args.flags);
+      out(await client(args.flags).get(target.path, { query: target.query }));
+      return EXIT.ok;
+    }
+
+    case "attachment-file": {
+      const id = parseId(str(args.flags, "id"));
+      const outPath = str(args.flags, "out");
+      if (!outPath) throw new UsageError("нужен --out путь для сохранения файла");
+      const { bytes, contentType } = await client(args.flags).download(`/attachments/${id}/file`);
+      writeFileSync(outPath, bytes);
+      out({ ok: true, path: outPath, size: bytes.length, contentType });
+      return EXIT.ok;
+    }
+
+    case "attachment-delete": {
+      const id = parseId(str(args.flags, "id"));
+      if (!args.flags.has("yes")) {
+        throw new UsageError("удаление требует --yes: удаляй только по явной просьбе человека");
+      }
+      out(await client(args.flags).del(`/attachments/${id}`, { dryRun, idempotencyKey: idem }));
       return EXIT.ok;
     }
 

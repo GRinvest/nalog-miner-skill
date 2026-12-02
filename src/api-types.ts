@@ -283,6 +283,129 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/journal/{id}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Вложения сделки: список */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Id записи в вашем кабинете */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Успех */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AttachmentList"];
+                    };
+                };
+                /** @description Запись не найдена */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: {
+                                message?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Вложения сделки: прикрепить PDF/фото (только продажа за рубли)
+         * @description Чек или скан подтверждения вывода в фиат — доказательство для налоговой. Только записи type=fiat; до 5 файлов на запись, 10 МБ каждый. Закрытый период вложения не принимает. Тело до 14 МБ (base64).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    /** @description Id записи в вашем кабинете */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AttachmentUpload"];
+                };
+            };
+            responses: {
+                /** @description Создано */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AttachmentMeta"];
+                    };
+                };
+                /** @description Ключ только для чтения */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: {
+                                message?: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Тело больше 14 МБ */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: {
+                                message?: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Не fiat / период закрыт / лимит файлов / содержимое не соответствует типу */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: {
+                                message?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/assets": {
         parameters: {
             query?: never;
@@ -1430,6 +1553,252 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/meters/{id}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Вложения показания: список (фото табло за месяц) */
+        get: {
+            parameters: {
+                query: {
+                    year: number;
+                    month: number;
+                };
+                header?: never;
+                path: {
+                    /** @description Id записи в вашем кабинете */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Успех */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AttachmentList"];
+                    };
+                };
+                /** @description Счётчик не найден */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: {
+                                message?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Вложения показания: прикрепить PDF/фото табло
+         * @description Доказательство показания для налоговой и электриков. До 5 файлов на месяц, 10 МБ каждый. Закрытый период вложения не принимает. Тело до 14 МБ (base64).
+         */
+        post: {
+            parameters: {
+                query: {
+                    year: number;
+                    month: number;
+                };
+                header?: {
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    /** @description Id записи в вашем кабинете */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AttachmentUpload"];
+                };
+            };
+            responses: {
+                /** @description Создано */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AttachmentMeta"];
+                    };
+                };
+                /** @description Ключ только для чтения */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: {
+                                message?: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Тело больше 14 МБ */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: {
+                                message?: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Период закрыт / лимит файлов / содержимое не соответствует типу */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: {
+                                message?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/attachments/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Вложение: скачать файл (бинарно, content-type = mime) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Id записи в вашем кабинете */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Тело файла */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/octet-stream": string;
+                    };
+                };
+                /** @description Вложение не найдено */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: {
+                                message?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/attachments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Вложение: удалить (закрытый период не даёт) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Id записи в вашем кабинете */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Успех */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OkResult"];
+                    };
+                };
+                /** @description Вложение не найдено */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: {
+                                message?: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Период закрыт */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: {
+                                message?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/power": {
         parameters: {
             query?: never;
@@ -1719,6 +2088,22 @@ export interface components {
         };
         OkResult: {
             ok?: boolean;
+        };
+        AttachmentMeta: {
+            id?: number;
+            name?: string;
+            mime?: string;
+            /** @description Размер файла в байтах */
+            size?: number;
+        };
+        AttachmentList: {
+            items?: components["schemas"]["AttachmentMeta"][];
+        };
+        /** @description Файл до 10 МБ: PDF, PNG, JPEG, WEBP, GIF, MP4, WEBM. dataUrl = data:<mime>;base64,<содержимое>. Сервер проверяет содержимое по magic bytes, а не по заявленному типу. */
+        AttachmentUpload: {
+            name: string;
+            mime: string;
+            dataUrl: string;
         };
         JournalRow: {
             id?: number;

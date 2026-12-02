@@ -151,11 +151,40 @@ export function createClient(opts: ClientOptions) {
     throw new ApiError(0, lastNetworkError || "запрос не выполнен", EXIT.internal);
   }
 
+  /** Бинарное скачивание (вложение): GET без JSON-разбора, возвращает байты. */
+  async function download(path: string): Promise<{ bytes: Uint8Array; contentType: string }> {
+    const url = buildUrl(opts.baseUrl, path);
+    let res: Response;
+    try {
+      res = await fetchImpl(url, {
+        method: "GET",
+        headers: { authorization: `Bearer ${opts.key}`, accept: "*/*" },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (e) {
+      throw new ApiError(0, `сеть недоступна: ${e instanceof Error ? e.message : String(e)}`, EXIT.unknown);
+    }
+    if (!res.ok) {
+      const text = await res.text();
+      let data: unknown = null;
+      try {
+        data = text ? JSON.parse(text) : null;
+      } catch {
+        data = { raw: text };
+      }
+      throw new ApiError(res.status, messageOf(data) ?? `HTTP ${res.status}`, exitForStatus(res.status));
+    }
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    appendHistory({ at: new Date().toISOString(), method: "GET", path, status: res.status, idempotencyKey: null });
+    return { bytes, contentType: res.headers.get("content-type") ?? "application/octet-stream" };
+  }
+
   return {
     call,
     get: (path: string, o?: CallOptions) => call("GET", path, o),
     post: (path: string, o?: CallOptions) => call("POST", path, o),
     put: (path: string, o?: CallOptions) => call("PUT", path, o),
     del: (path: string, o?: CallOptions) => call("DELETE", path, o),
+    download,
   };
 }

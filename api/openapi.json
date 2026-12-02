@@ -1,1 +1,3142 @@
-{"openapi":"3.0.3","info":{"title":"Крипто Бухгалтерия — API для агентов","version":"1.1.0","description":"API на повседневные действия майнера: сделки, монеты, кошельки, сервисы, показания электроэнергии. Отчёты и настройки делает человек в кабинете. Все правила те же, что у веб-формы: нельзя списать больше, чем есть; у добычи обязателен курс ЦБ; продажа за рубли требует фактически полученную сумму. Авторизация — только заголовком с ключом (cookie не используются). Ключ выдаётся в кабинете: Настройки → API. Лимит 120 запросов/мин на ключ. Повторяйте запись с тем же Idempotency-Key — дубль не создастся."},"servers":[{"url":"https://nalogminer.ru/api/v1"}],"components":{"securitySchemes":{"bearerAuth":{"type":"http","scheme":"bearer","description":"Ключ из Настройки → API, вида cb_live_…"}},"schemas":{"IdResult":{"type":"object","properties":{"id":{"type":"integer"}}},"OkResult":{"type":"object","properties":{"ok":{"type":"boolean"}}},"JournalRow":{"type":"object","properties":{"id":{"type":"integer"},"opDate":{"type":"string","format":"date"},"type":{"type":"string","enum":["mining","swap","transfer","fiat"]},"assetId":{"type":"integer","nullable":true},"toAssetId":{"type":"integer","nullable":true},"quantity":{"type":"string"},"toQuantity":{"type":"string","nullable":true},"rateUsdt":{"type":"string"},"rateCbr":{"type":"string"},"rubReceived":{"type":"string","nullable":true},"fromPoolId":{"type":"integer","nullable":true},"fromServiceId":{"type":"integer","nullable":true},"fromWalletId":{"type":"integer","nullable":true},"toServiceId":{"type":"integer","nullable":true},"toWalletId":{"type":"integer","nullable":true},"toBankId":{"type":"integer","nullable":true},"txid":{"type":"string"},"comment":{"type":"string"}}},"JournalList":{"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/JournalRow"}},"total":{"type":"integer"},"limit":{"type":"integer"},"offset":{"type":"integer"}}},"JournalDraft":{"type":"object","required":["opDate","type"],"properties":{"opDate":{"type":"string","format":"date","description":"Дата операции ГГГГ-ММ-ДД"},"type":{"type":"string","enum":["mining","swap","transfer","fiat"],"description":"mining — добыча, swap — обмен, transfer — перевод, fiat — продажа за рубли"},"assetId":{"type":"integer","description":"Монета операции (для swap — отдаваемая)"},"toAssetId":{"type":"integer","description":"Получаемая монета (swap)"},"quantity":{"type":"string","description":"Количество, строкой: '33.83'"},"toQuantity":{"type":"string","description":"Полученное количество (swap)"},"rateUsdt":{"type":"string","description":"Курс монеты в USDT на дату. Для USDT = '1'"},"rateCbr":{"type":"string","description":"Курс ЦБ USD/RUB на дату (обязателен для добычи; берите из /cbr-rate)"},"rubReceived":{"type":"string","description":"Сколько рублей фактически пришло на карту (fiat)"},"fromPoolId":{"type":"integer","description":"Пул-источник (mining)"},"fromServiceId":{"type":"integer"},"fromWalletId":{"type":"integer"},"toServiceId":{"type":"integer"},"toWalletId":{"type":"integer"},"toBankId":{"type":"integer","description":"Карта/счёт поступления рублей (fiat)"},"txid":{"type":"string"},"comment":{"type":"string"}},"example":{"opDate":"2026-11-29","type":"mining","assetId":1,"quantity":"32","rateUsdt":"1.92","rateCbr":"82.2732","fromPoolId":1,"toServiceId":1,"toWalletId":1}},"Asset":{"type":"object","properties":{"id":{"type":"integer"},"ticker":{"type":"string"},"fullName":{"type":"string"},"network":{"type":"string"}}},"AssetDraft":{"type":"object","required":["ticker","fullName","network"],"properties":{"ticker":{"type":"string"},"fullName":{"type":"string"},"network":{"type":"string"}},"example":{"ticker":"PEARL","fullName":"Pearl","network":"Maynet"}},"AssetList":{"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/Asset"}}}},"Pool":{"type":"object","properties":{"id":{"type":"integer"},"name":{"type":"string"},"url":{"type":"string"}}},"PoolDraft":{"type":"object","required":["name"],"properties":{"name":{"type":"string"},"url":{"type":"string"}},"example":{"name":"Основной пул","url":"stratum+tcp://pool.example:3333"}},"PoolList":{"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/Pool"}}}},"Service":{"type":"object","properties":{"id":{"type":"integer"},"name":{"type":"string"},"url":{"type":"string"},"kind":{"type":"string","enum":["exchange","wallet"]}}},"ServiceDraft":{"type":"object","required":["name","kind"],"properties":{"name":{"type":"string"},"url":{"type":"string"},"kind":{"type":"string","enum":["exchange","wallet"],"description":"Тип не меняется после создания"}},"example":{"name":"Биржа","url":"https://exchange.example","kind":"exchange"}},"ServiceList":{"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/Service"}}}},"Wallet":{"type":"object","properties":{"id":{"type":"integer"},"serviceId":{"type":"integer"},"assetId":{"type":"integer"},"address":{"type":"string"}}},"WalletDraft":{"type":"object","required":["serviceId","assetId","address"],"properties":{"serviceId":{"type":"integer"},"assetId":{"type":"integer"},"address":{"type":"string"}},"example":{"serviceId":1,"assetId":1,"address":"адрес-кошелька"}},"WalletList":{"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/Wallet"}}}},"Bank":{"type":"object","properties":{"id":{"type":"integer"},"title":{"type":"string"},"kind":{"type":"string","enum":["card","account"]},"bankName":{"type":"string"},"requisites":{"type":"string"}}},"BankList":{"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/Bank"}}}},"Meter":{"type":"object","properties":{"id":{"type":"integer"},"name":{"type":"string"},"number":{"type":"string"},"address":{"type":"string"},"archivedOn":{"type":"string","format":"date","nullable":true}}},"MeterDraft":{"type":"object","required":["name","number"],"properties":{"name":{"type":"string"},"number":{"type":"string","description":"Заводской номер, уникален в кабинете"},"address":{"type":"string"}},"example":{"name":"Дом","number":"0000001","address":"Новосибирск"}},"MeterList":{"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/Meter"}}}},"PowerRow":{"type":"object","properties":{"meterId":{"type":"integer"},"year":{"type":"integer"},"month":{"type":"integer"},"readDate":{"type":"string","format":"date","nullable":true},"meterStart":{"type":"string","nullable":true},"meterEnd":{"type":"string","nullable":true},"miningKwh":{"type":"string","nullable":true},"comment":{"type":"string"}}},"PowerDraft":{"type":"object","required":["meterId","year","month"],"description":"Пустые показания (все поля пусты) очищают месяц. Иначе обязательны readDate, meterStart, meterEnd, miningKwh.","properties":{"meterId":{"type":"integer"},"year":{"type":"integer"},"month":{"type":"integer","minimum":1,"maximum":12},"readDate":{"type":"string","format":"date"},"meterStart":{"type":"string"},"meterEnd":{"type":"string"},"miningKwh":{"type":"string"},"comment":{"type":"string"}},"example":{"meterId":1,"year":2026,"month":11,"readDate":"2026-11-29","meterStart":"1000","meterEnd":"1500","miningKwh":"400"}},"PowerList":{"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/PowerRow"}}}},"Balance":{"type":"object","properties":{"serviceId":{"type":"integer"},"serviceName":{"type":"string"},"walletId":{"type":"integer","nullable":true},"address":{"type":"string","nullable":true},"assetId":{"type":"integer"},"ticker":{"type":"string"},"network":{"type":"string"},"quantity":{"type":"string"}}},"BalanceList":{"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/Balance"}}}},"CbrRate":{"type":"object","properties":{"rate":{"type":"string","description":"₽ за 1 USD"},"requestedOn":{"type":"string","format":"date"},"publishedOn":{"type":"string","format":"date","description":"Дата публикации ЦБ; на выходных — предыдущий рабочий день"},"cached":{"type":"boolean"},"exact":{"type":"boolean","description":"false для будущей даты: курс ещё не опубликован, не используйте для налога"}}},"Me":{"type":"object","properties":{"email":{"type":"string"},"subscription":{"type":"object","properties":{"plan":{"type":"string"},"startedOn":{"type":"string"},"endsOn":{"type":"string"},"active":{"type":"boolean"}}}}}}},"security":[{"bearerAuth":[]}],"paths":{"/journal":{"get":{"summary":"Сделки: список с фильтрами","tags":["Сделки"],"parameters":[{"name":"type","in":"query","schema":{"type":"string","enum":["mining","swap","transfer","fiat"]}},{"name":"year","in":"query","schema":{"type":"integer"}},{"name":"month","in":"query","schema":{"type":"integer"}},{"name":"assetId","in":"query","schema":{"type":"integer"}},{"name":"limit","in":"query","schema":{"type":"integer","default":100,"maximum":500}},{"name":"offset","in":"query","schema":{"type":"integer","default":0}}],"responses":{"200":{"description":"Успех","content":{"application/json":{"schema":{"$ref":"#/components/schemas/JournalList"}}}},"401":{"description":"Нет или неверный ключ","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}}}},"post":{"summary":"Сделки: создать (добыча, обмен, перевод, продажа за рубли)","tags":["Сделки"],"description":"Те же проверки, что у веб-формы. Для добычи: fromPoolId, toServiceId/toWalletId, rateUsdt и rateCbr > 0. Для продажи за рубли: rubReceived — фактически полученные рубли. Повтор с тем же Idempotency-Key не создаёт дубль.","parameters":[{"name":"Idempotency-Key","in":"header","schema":{"type":"string"},"description":"Рекомендуется для всех записей"}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/JournalDraft"}}}},"responses":{"201":{"description":"Создано","content":{"application/json":{"schema":{"$ref":"#/components/schemas/IdResult"}}}},"403":{"description":"Ключ только для чтения","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}},"409":{"description":"Idempotency-Key использован с другим запросом","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}},"422":{"description":"Нарушено правило: баланс, курс, дата — текст ошибки человеческий","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}}}}},"/journal/{id}":{"get":{"summary":"Сделки: одна запись","tags":["Сделки"],"parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"integer"},"description":"Id записи в вашем кабинете"}],"responses":{"200":{"description":"Успех","content":{"application/json":{"schema":{"$ref":"#/components/schemas/JournalRow"}}}},"404":{"description":"Не найдено","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}}}},"put":{"summary":"Сделки: изменить","tags":["Сделки"],"parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"integer"},"description":"Id записи в вашем кабинете"}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/JournalDraft"}}}},"responses":{"200":{"description":"Успех","content":{"application/json":{"schema":{"$ref":"#/components/schemas/IdResult"}}}},"404":{"description":"Не найдено","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}},"422":{"description":"Нарушено правило","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}}}},"delete":{"summary":"Сделки: удалить","tags":["Сделки"],"parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"integer"},"description":"Id записи в вашем кабинете"}],"responses":{"200":{"description":"Успех","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OkResult"}}}},"404":{"description":"Не найдено","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}},"422":{"description":"Удаление сломает цепочку — текст объяснит","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}}}}},"/assets":{"get":{"summary":"Монеты: список","tags":["Монеты"],"responses":{"200":{"description":"Успех","content":{"application/json":{"schema":{"$ref":"#/components/schemas/AssetList"}}}},"401":{"description":"Нет или неверный ключ","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}}}},"post":{"summary":"Монеты: создать","tags":["Монеты"],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AssetDraft"}}}},"responses":{"201":{"description":"Создано","content":{"application/json":{"schema":{"$ref":"#/components/schemas/IdResult"}}}},"403":{"description":"Ключ только для чтения","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}},"422":{"description":"Нарушено правило (текст — человеческий)","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}}}}},"/assets/{id}":{"put":{"summary":"Монеты: изменить","tags":["Монеты"],"parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"integer"},"description":"Id записи в вашем кабинете"}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AssetDraft"}}}},"responses":{"200":{"description":"Успех","content":{"application/json":{"schema":{"$ref":"#/components/schemas/IdResult"}}}},"404":{"description":"Не найдено","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}},"422":{"description":"Нарушено правило","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}}}},"delete":{"summary":"Монеты: удалить","tags":["Монеты"],"parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"integer"},"description":"Id записи в вашем кабинете"}],"responses":{"200":{"description":"Успех","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OkResult"}}}},"404":{"description":"Не найдено","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}},"422":{"description":"Пункт используется — сначала уберите его из журнала","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}}}}},"/pools":{"get":{"summary":"Пулы: список","tags":["Пулы"],"responses":{"200":{"description":"Успех","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PoolList"}}}},"401":{"description":"Нет или неверный ключ","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}}}},"post":{"summary":"Пулы: создать","tags":["Пулы"],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PoolDraft"}}}},"responses":{"201":{"description":"Создано","content":{"application/json":{"schema":{"$ref":"#/components/schemas/IdResult"}}}},"403":{"description":"Ключ только для чтения","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}},"422":{"description":"Нарушено правило (текст — человеческий)","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}}}}},"/pools/{id}":{"put":{"summary":"Пулы: изменить","tags":["Пулы"],"parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"integer"},"description":"Id записи в вашем кабинете"}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PoolDraft"}}}},"responses":{"200":{"description":"Успех","content":{"application/json":{"schema":{"$ref":"#/components/schemas/IdResult"}}}},"404":{"description":"Не найдено","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}},"422":{"description":"Нарушено правило","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}}}},"delete":{"summary":"Пулы: удалить","tags":["Пулы"],"parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"integer"},"description":"Id записи в вашем кабинете"}],"responses":{"200":{"description":"Успех","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OkResult"}}}},"404":{"description":"Не найдено","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}},"422":{"description":"Пункт используется — сначала уберите его из журнала","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}}}}},"/services":{"get":{"summary":"Сервисы: список","tags":["Сервисы"],"responses":{"200":{"description":"Успех","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ServiceList"}}}},"401":{"description":"Нет или неверный ключ","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}}}},"post":{"summary":"Сервисы: создать","tags":["Сервисы"],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ServiceDraft"}}}},"responses":{"201":{"description":"Создано","content":{"application/json":{"schema":{"$ref":"#/components/schemas/IdResult"}}}},"403":{"description":"Ключ только для чтения","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}},"422":{"description":"Нарушено правило (текст — человеческий)","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}}}}},"/services/{id}":{"put":{"summary":"Сервисы: изменить","tags":["Сервисы"],"parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"integer"},"description":"Id записи в вашем кабинете"}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ServiceDraft"}}}},"responses":{"200":{"description":"Успех","content":{"application/json":{"schema":{"$ref":"#/components/schemas/IdResult"}}}},"404":{"description":"Не найдено","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}},"422":{"description":"Нарушено правило","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}}}},"delete":{"summary":"Сервисы: удалить","tags":["Сервисы"],"parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"integer"},"description":"Id записи в вашем кабинете"}],"responses":{"200":{"description":"Успех","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OkResult"}}}},"404":{"description":"Не найдено","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}},"422":{"description":"Пункт используется — сначала уберите его из журнала","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}}}}},"/wallets":{"get":{"summary":"Кошельки: список","tags":["Кошельки"],"responses":{"200":{"description":"Успех","content":{"application/json":{"schema":{"$ref":"#/components/schemas/WalletList"}}}},"401":{"description":"Нет или неверный ключ","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}}}},"post":{"summary":"Кошельки: создать","tags":["Кошельки"],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/WalletDraft"}}}},"responses":{"201":{"description":"Создано","content":{"application/json":{"schema":{"$ref":"#/components/schemas/IdResult"}}}},"403":{"description":"Ключ только для чтения","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}},"422":{"description":"Нарушено правило (текст — человеческий)","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}}}}},"/wallets/{id}":{"put":{"summary":"Кошельки: изменить","tags":["Кошельки"],"parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"integer"},"description":"Id записи в вашем кабинете"}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/WalletDraft"}}}},"responses":{"200":{"description":"Успех","content":{"application/json":{"schema":{"$ref":"#/components/schemas/IdResult"}}}},"404":{"description":"Не найдено","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}},"422":{"description":"Нарушено правило","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}}}},"delete":{"summary":"Кошельки: удалить","tags":["Кошельки"],"parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"integer"},"description":"Id записи в вашем кабинете"}],"responses":{"200":{"description":"Успех","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OkResult"}}}},"404":{"description":"Не найдено","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}},"422":{"description":"Пункт используется — сначала уберите его из журнала","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}}}}},"/banks":{"get":{"summary":"Банки: список (только чтение — реквизиты заводит человек)","tags":["Банки"],"responses":{"200":{"description":"Успех","content":{"application/json":{"schema":{"$ref":"#/components/schemas/BankList"}}}}}}},"/meters":{"get":{"summary":"Счётчики: список","tags":["Электричество"],"responses":{"200":{"description":"Успех","content":{"application/json":{"schema":{"$ref":"#/components/schemas/MeterList"}}}}}},"post":{"summary":"Счётчики: создать","tags":["Электричество"],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/MeterDraft"}}}},"responses":{"201":{"description":"Успех","content":{"application/json":{"schema":{"$ref":"#/components/schemas/IdResult"}}}},"422":{"description":"Дубль названия или номера","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}}}}},"/meters/{id}":{"put":{"summary":"Счётчики: изменить","tags":["Электричество"],"parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"integer"},"description":"Id записи в вашем кабинете"}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/MeterDraft"}}}},"responses":{"200":{"description":"Успех","content":{"application/json":{"schema":{"$ref":"#/components/schemas/IdResult"}}}},"404":{"description":"Не найдено","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}}}},"delete":{"summary":"Счётчики: удалить (только без показаний; иначе архив)","tags":["Электричество"],"parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"integer"},"description":"Id записи в вашем кабинете"}],"responses":{"200":{"description":"Успех","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OkResult"}}}},"422":{"description":"Есть показания — скройте в архив","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}}}}},"/meters/{id}/archive":{"post":{"summary":"Счётчики: скрыть в архив (история сохраняется)","tags":["Электричество"],"parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"integer"},"description":"Id записи в вашем кабинете"}],"responses":{"200":{"description":"Успех","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OkResult"}}}}}}},"/meters/{id}/restore":{"post":{"summary":"Счётчики: вернуть из архива","tags":["Электричество"],"parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"integer"},"description":"Id записи в вашем кабинете"}],"responses":{"200":{"description":"Успех","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OkResult"}}}}}}},"/power":{"get":{"summary":"Показания: список","tags":["Электричество"],"parameters":[{"name":"year","in":"query","schema":{"type":"integer"}},{"name":"meterId","in":"query","schema":{"type":"integer"}}],"responses":{"200":{"description":"Успех","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PowerList"}}}}}},"post":{"summary":"Показания: заполнить месяц (пустые поля очищают месяц)","tags":["Электричество"],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PowerDraft"}}}},"responses":{"200":{"description":"Успех","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OkResult"}}}},"422":{"description":"Показания/расход не сходятся или счётчик в архиве","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}}}}},"/balances":{"get":{"summary":"Остатки: где сколько лежит (перед переводом/продажей смотреть сюда)","tags":["Помощники"],"responses":{"200":{"description":"Успех","content":{"application/json":{"schema":{"$ref":"#/components/schemas/BalanceList"}}}}}}},"/cbr-rate":{"get":{"summary":"Курс ЦБ USD/RUB на дату (общий кэш, ЦБ не спамится)","tags":["Помощники"],"parameters":[{"name":"date","in":"query","required":true,"schema":{"type":"string","format":"date"}}],"responses":{"200":{"description":"Успех","content":{"application/json":{"schema":{"$ref":"#/components/schemas/CbrRate"}}}},"400":{"description":"Нет или неверная дата","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}},"422":{"description":"ЦБ не ответил или курс не опубликован","content":{"application/json":{"schema":{"type":"object","properties":{"error":{"type":"object","properties":{"message":{"type":"string"}}}}}}}}}}},"/periods":{"get":{"summary":"Закрытые периоды: граница заморозки (записи этого периода и раньше менять нельзя)","tags":["Помощники"],"responses":{"200":{"description":"boundary (год*100+месяц или null) и список закрытых периодов"}}}},"/me":{"get":{"summary":"Кабинет: почта и подписка (активна ли запись новых сделок)","tags":["Помощники"],"responses":{"200":{"description":"Успех","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Me"}}}}}}},"/openapi.json":{"get":{"summary":"Эта спецификация (без авторизации)","tags":["Помощники"],"security":[],"responses":{"200":{"description":"OpenAPI 3.0"}}}}}}
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Крипто Бухгалтерия — API для агентов",
+    "version": "1.2.0",
+    "description": "API на повседневные действия майнера: сделки, монеты, кошельки, сервисы, показания электроэнергии. Отчёты и настройки делает человек в кабинете. Все правила те же, что у веб-формы: нельзя списать больше, чем есть; у добычи обязателен курс ЦБ; продажа за рубли требует фактически полученную сумму. Авторизация — только заголовком с ключом (cookie не используются). Ключ выдаётся в кабинете: Настройки → API. Лимит 120 запросов/мин на ключ. Повторяйте запись с тем же Idempotency-Key — дубль не создастся. Вложения (PDF, фото, видео; до 10 МБ, до 5 на запись) — только у показаний счётчика и продажи за рубли: это доказательство связи с реальным миром. Лог действий ведётся только у счётчиков."
+  },
+  "servers": [
+    {
+      "url": "https://nalogminer.ru/api/v1"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Ключ из Настройки → API, вида cb_live_…"
+      }
+    },
+    "schemas": {
+      "IdResult": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          }
+        }
+      },
+      "OkResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AttachmentMeta": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "mime": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "description": "Размер файла в байтах"
+          }
+        }
+      },
+      "AttachmentList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttachmentMeta"
+            }
+          }
+        }
+      },
+      "AttachmentUpload": {
+        "type": "object",
+        "required": [
+          "name",
+          "mime",
+          "dataUrl"
+        ],
+        "description": "Файл до 10 МБ: PDF, PNG, JPEG, WEBP, GIF, MP4, WEBM. dataUrl = data:<mime>;base64,<содержимое>. Сервер проверяет содержимое по magic bytes, а не по заявленному типу.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "mime": {
+            "type": "string"
+          },
+          "dataUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "JournalRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "opDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "mining",
+              "swap",
+              "transfer",
+              "fiat"
+            ]
+          },
+          "assetId": {
+            "type": "integer",
+            "nullable": true
+          },
+          "toAssetId": {
+            "type": "integer",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "toQuantity": {
+            "type": "string",
+            "nullable": true
+          },
+          "rateUsdt": {
+            "type": "string"
+          },
+          "rateCbr": {
+            "type": "string"
+          },
+          "rubReceived": {
+            "type": "string",
+            "nullable": true
+          },
+          "fromPoolId": {
+            "type": "integer",
+            "nullable": true
+          },
+          "fromServiceId": {
+            "type": "integer",
+            "nullable": true
+          },
+          "fromWalletId": {
+            "type": "integer",
+            "nullable": true
+          },
+          "toServiceId": {
+            "type": "integer",
+            "nullable": true
+          },
+          "toWalletId": {
+            "type": "integer",
+            "nullable": true
+          },
+          "toBankId": {
+            "type": "integer",
+            "nullable": true
+          },
+          "txid": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          }
+        }
+      },
+      "JournalList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JournalRow"
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          }
+        }
+      },
+      "JournalDraft": {
+        "type": "object",
+        "required": [
+          "opDate",
+          "type"
+        ],
+        "properties": {
+          "opDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Дата операции ГГГГ-ММ-ДД"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "mining",
+              "swap",
+              "transfer",
+              "fiat"
+            ],
+            "description": "mining — добыча, swap — обмен, transfer — перевод, fiat — продажа за рубли"
+          },
+          "assetId": {
+            "type": "integer",
+            "description": "Монета операции (для swap — отдаваемая)"
+          },
+          "toAssetId": {
+            "type": "integer",
+            "description": "Получаемая монета (swap)"
+          },
+          "quantity": {
+            "type": "string",
+            "description": "Количество, строкой: '33.83'"
+          },
+          "toQuantity": {
+            "type": "string",
+            "description": "Полученное количество (swap)"
+          },
+          "rateUsdt": {
+            "type": "string",
+            "description": "Курс монеты в USDT на дату. Для USDT = '1'"
+          },
+          "rateCbr": {
+            "type": "string",
+            "description": "Курс ЦБ USD/RUB на дату (обязателен для добычи; берите из /cbr-rate)"
+          },
+          "rubReceived": {
+            "type": "string",
+            "description": "Сколько рублей фактически пришло на карту (fiat)"
+          },
+          "fromPoolId": {
+            "type": "integer",
+            "description": "Пул-источник (mining)"
+          },
+          "fromServiceId": {
+            "type": "integer"
+          },
+          "fromWalletId": {
+            "type": "integer"
+          },
+          "toServiceId": {
+            "type": "integer"
+          },
+          "toWalletId": {
+            "type": "integer"
+          },
+          "toBankId": {
+            "type": "integer",
+            "description": "Карта/счёт поступления рублей (fiat)"
+          },
+          "txid": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          }
+        },
+        "example": {
+          "opDate": "2026-11-29",
+          "type": "mining",
+          "assetId": 1,
+          "quantity": "32",
+          "rateUsdt": "1.92",
+          "rateCbr": "82.2732",
+          "fromPoolId": 1,
+          "toServiceId": 1,
+          "toWalletId": 1
+        }
+      },
+      "Asset": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "ticker": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "network": {
+            "type": "string"
+          }
+        }
+      },
+      "AssetDraft": {
+        "type": "object",
+        "required": [
+          "ticker",
+          "fullName",
+          "network"
+        ],
+        "properties": {
+          "ticker": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "network": {
+            "type": "string"
+          }
+        },
+        "example": {
+          "ticker": "PEARL",
+          "fullName": "Pearl",
+          "network": "Maynet"
+        }
+      },
+      "AssetList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Asset"
+            }
+          }
+        }
+      },
+      "Pool": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "PoolDraft": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "example": {
+          "name": "Основной пул",
+          "url": "stratum+tcp://pool.example:3333"
+        }
+      },
+      "PoolList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Pool"
+            }
+          }
+        }
+      },
+      "Service": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "exchange",
+              "wallet"
+            ]
+          }
+        }
+      },
+      "ServiceDraft": {
+        "type": "object",
+        "required": [
+          "name",
+          "kind"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "exchange",
+              "wallet"
+            ],
+            "description": "Тип не меняется после создания"
+          }
+        },
+        "example": {
+          "name": "Биржа",
+          "url": "https://exchange.example",
+          "kind": "exchange"
+        }
+      },
+      "ServiceList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Service"
+            }
+          }
+        }
+      },
+      "Wallet": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "serviceId": {
+            "type": "integer"
+          },
+          "assetId": {
+            "type": "integer"
+          },
+          "address": {
+            "type": "string"
+          }
+        }
+      },
+      "WalletDraft": {
+        "type": "object",
+        "required": [
+          "serviceId",
+          "assetId",
+          "address"
+        ],
+        "properties": {
+          "serviceId": {
+            "type": "integer"
+          },
+          "assetId": {
+            "type": "integer"
+          },
+          "address": {
+            "type": "string"
+          }
+        },
+        "example": {
+          "serviceId": 1,
+          "assetId": 1,
+          "address": "адрес-кошелька"
+        }
+      },
+      "WalletList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Wallet"
+            }
+          }
+        }
+      },
+      "Bank": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "card",
+              "account"
+            ]
+          },
+          "bankName": {
+            "type": "string"
+          },
+          "requisites": {
+            "type": "string"
+          }
+        }
+      },
+      "BankList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Bank"
+            }
+          }
+        }
+      },
+      "Meter": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "archivedOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        }
+      },
+      "MeterDraft": {
+        "type": "object",
+        "required": [
+          "name",
+          "number"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string",
+            "description": "Заводской номер, уникален в кабинете"
+          },
+          "address": {
+            "type": "string"
+          }
+        },
+        "example": {
+          "name": "Дом",
+          "number": "0000001",
+          "address": "Новосибирск"
+        }
+      },
+      "MeterList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Meter"
+            }
+          }
+        }
+      },
+      "PowerRow": {
+        "type": "object",
+        "properties": {
+          "meterId": {
+            "type": "integer"
+          },
+          "year": {
+            "type": "integer"
+          },
+          "month": {
+            "type": "integer"
+          },
+          "readDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "meterStart": {
+            "type": "string",
+            "nullable": true
+          },
+          "meterEnd": {
+            "type": "string",
+            "nullable": true
+          },
+          "miningKwh": {
+            "type": "string",
+            "nullable": true
+          },
+          "comment": {
+            "type": "string"
+          }
+        }
+      },
+      "PowerDraft": {
+        "type": "object",
+        "required": [
+          "meterId",
+          "year",
+          "month"
+        ],
+        "description": "Пустые показания (все поля пусты) очищают месяц. Иначе обязательны readDate, meterStart, meterEnd, miningKwh.",
+        "properties": {
+          "meterId": {
+            "type": "integer"
+          },
+          "year": {
+            "type": "integer"
+          },
+          "month": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "readDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "meterStart": {
+            "type": "string"
+          },
+          "meterEnd": {
+            "type": "string"
+          },
+          "miningKwh": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          }
+        },
+        "example": {
+          "meterId": 1,
+          "year": 2026,
+          "month": 11,
+          "readDate": "2026-11-29",
+          "meterStart": "1000",
+          "meterEnd": "1500",
+          "miningKwh": "400"
+        }
+      },
+      "PowerList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PowerRow"
+            }
+          }
+        }
+      },
+      "Balance": {
+        "type": "object",
+        "properties": {
+          "serviceId": {
+            "type": "integer"
+          },
+          "serviceName": {
+            "type": "string"
+          },
+          "walletId": {
+            "type": "integer",
+            "nullable": true
+          },
+          "address": {
+            "type": "string",
+            "nullable": true
+          },
+          "assetId": {
+            "type": "integer"
+          },
+          "ticker": {
+            "type": "string"
+          },
+          "network": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string"
+          }
+        }
+      },
+      "BalanceList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Balance"
+            }
+          }
+        }
+      },
+      "CbrRate": {
+        "type": "object",
+        "properties": {
+          "rate": {
+            "type": "string",
+            "description": "₽ за 1 USD"
+          },
+          "requestedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "publishedOn": {
+            "type": "string",
+            "format": "date",
+            "description": "Дата публикации ЦБ; на выходных — предыдущий рабочий день"
+          },
+          "cached": {
+            "type": "boolean"
+          },
+          "exact": {
+            "type": "boolean",
+            "description": "false для будущей даты: курс ещё не опубликован, не используйте для налога"
+          }
+        }
+      },
+      "Me": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "subscription": {
+            "type": "object",
+            "properties": {
+              "plan": {
+                "type": "string"
+              },
+              "startedOn": {
+                "type": "string"
+              },
+              "endsOn": {
+                "type": "string"
+              },
+              "active": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/journal": {
+      "get": {
+        "summary": "Сделки: список с фильтрами",
+        "tags": [
+          "Сделки"
+        ],
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mining",
+                "swap",
+                "transfer",
+                "fiat"
+              ]
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "assetId",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 100,
+              "maximum": 500
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Нет или неверный ключ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Сделки: создать (добыча, обмен, перевод, продажа за рубли)",
+        "tags": [
+          "Сделки"
+        ],
+        "description": "Те же проверки, что у веб-формы. Для добычи: fromPoolId, toServiceId/toWalletId, rateUsdt и rateCbr > 0. Для продажи за рубли: rubReceived — фактически полученные рубли. Повтор с тем же Idempotency-Key не создаёт дубль.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Рекомендуется для всех записей"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JournalDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Создано",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ключ только для чтения",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Idempotency-Key использован с другим запросом",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Нарушено правило: баланс, курс, дата — текст ошибки человеческий",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/journal/{id}": {
+      "get": {
+        "summary": "Сделки: одна запись",
+        "tags": [
+          "Сделки"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Id записи в вашем кабинете"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalRow"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Не найдено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Сделки: изменить",
+        "tags": [
+          "Сделки"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Id записи в вашем кабинете"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JournalDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Не найдено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Нарушено правило",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Сделки: удалить",
+        "tags": [
+          "Сделки"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Id записи в вашем кабинете"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Не найдено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Удаление сломает цепочку — текст объяснит",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/journal/{id}/attachments": {
+      "get": {
+        "summary": "Вложения сделки: список",
+        "tags": [
+          "Сделки"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Id записи в вашем кабинете"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Запись не найдена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Вложения сделки: прикрепить PDF/фото (только продажа за рубли)",
+        "tags": [
+          "Сделки"
+        ],
+        "description": "Чек или скан подтверждения вывода в фиат — доказательство для налоговой. Только записи type=fiat; до 5 файлов на запись, 10 МБ каждый. Закрытый период вложения не принимает. Тело до 14 МБ (base64).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Id записи в вашем кабинете"
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachmentUpload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Создано",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentMeta"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ключ только для чтения",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Тело больше 14 МБ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Не fiat / период закрыт / лимит файлов / содержимое не соответствует типу",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assets": {
+      "get": {
+        "summary": "Монеты: список",
+        "tags": [
+          "Монеты"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Нет или неверный ключ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Монеты: создать",
+        "tags": [
+          "Монеты"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Создано",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ключ только для чтения",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Нарушено правило (текст — человеческий)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assets/{id}": {
+      "put": {
+        "summary": "Монеты: изменить",
+        "tags": [
+          "Монеты"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Id записи в вашем кабинете"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Не найдено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Нарушено правило",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Монеты: удалить",
+        "tags": [
+          "Монеты"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Id записи в вашем кабинете"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Не найдено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Пункт используется — сначала уберите его из журнала",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pools": {
+      "get": {
+        "summary": "Пулы: список",
+        "tags": [
+          "Пулы"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PoolList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Нет или неверный ключ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Пулы: создать",
+        "tags": [
+          "Пулы"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PoolDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Создано",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ключ только для чтения",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Нарушено правило (текст — человеческий)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pools/{id}": {
+      "put": {
+        "summary": "Пулы: изменить",
+        "tags": [
+          "Пулы"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Id записи в вашем кабинете"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PoolDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Не найдено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Нарушено правило",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Пулы: удалить",
+        "tags": [
+          "Пулы"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Id записи в вашем кабинете"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Не найдено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Пункт используется — сначала уберите его из журнала",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/services": {
+      "get": {
+        "summary": "Сервисы: список",
+        "tags": [
+          "Сервисы"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Нет или неверный ключ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Сервисы: создать",
+        "tags": [
+          "Сервисы"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Создано",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ключ только для чтения",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Нарушено правило (текст — человеческий)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/services/{id}": {
+      "put": {
+        "summary": "Сервисы: изменить",
+        "tags": [
+          "Сервисы"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Id записи в вашем кабинете"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Не найдено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Нарушено правило",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Сервисы: удалить",
+        "tags": [
+          "Сервисы"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Id записи в вашем кабинете"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Не найдено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Пункт используется — сначала уберите его из журнала",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/wallets": {
+      "get": {
+        "summary": "Кошельки: список",
+        "tags": [
+          "Кошельки"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Нет или неверный ключ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Кошельки: создать",
+        "tags": [
+          "Кошельки"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WalletDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Создано",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ключ только для чтения",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Нарушено правило (текст — человеческий)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/wallets/{id}": {
+      "put": {
+        "summary": "Кошельки: изменить",
+        "tags": [
+          "Кошельки"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Id записи в вашем кабинете"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WalletDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Не найдено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Нарушено правило",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Кошельки: удалить",
+        "tags": [
+          "Кошельки"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Id записи в вашем кабинете"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Не найдено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Пункт используется — сначала уберите его из журнала",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/banks": {
+      "get": {
+        "summary": "Банки: список (только чтение — реквизиты заводит человек)",
+        "tags": [
+          "Банки"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/meters": {
+      "get": {
+        "summary": "Счётчики: список",
+        "tags": [
+          "Электричество"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeterList"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Счётчики: создать",
+        "tags": [
+          "Электричество"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeterDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Дубль названия или номера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/meters/{id}": {
+      "put": {
+        "summary": "Счётчики: изменить",
+        "tags": [
+          "Электричество"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Id записи в вашем кабинете"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeterDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Не найдено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Счётчики: удалить (только без показаний; иначе архив)",
+        "tags": [
+          "Электричество"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Id записи в вашем кабинете"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Есть показания — скройте в архив",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/meters/{id}/archive": {
+      "post": {
+        "summary": "Счётчики: скрыть в архив (история сохраняется)",
+        "tags": [
+          "Электричество"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Id записи в вашем кабинете"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/meters/{id}/restore": {
+      "post": {
+        "summary": "Счётчики: вернуть из архива",
+        "tags": [
+          "Электричество"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Id записи в вашем кабинете"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/meters/{id}/attachments": {
+      "get": {
+        "summary": "Вложения показания: список (фото табло за месяц)",
+        "tags": [
+          "Электричество"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Id записи в вашем кабинете"
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Счётчик не найден",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Вложения показания: прикрепить PDF/фото табло",
+        "tags": [
+          "Электричество"
+        ],
+        "description": "Доказательство показания для налоговой и электриков. До 5 файлов на месяц, 10 МБ каждый. Закрытый период вложения не принимает. Тело до 14 МБ (base64).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Id записи в вашем кабинете"
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachmentUpload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Создано",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentMeta"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ключ только для чтения",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Тело больше 14 МБ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Период закрыт / лимит файлов / содержимое не соответствует типу",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/attachments/{id}/file": {
+      "get": {
+        "summary": "Вложение: скачать файл (бинарно, content-type = mime)",
+        "tags": [
+          "Вложения"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Id записи в вашем кабинете"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Тело файла",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Вложение не найдено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/attachments/{id}": {
+      "delete": {
+        "summary": "Вложение: удалить (закрытый период не даёт)",
+        "tags": [
+          "Вложения"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Id записи в вашем кабинете"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Вложение не найдено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Период закрыт",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/power": {
+      "get": {
+        "summary": "Показания: список",
+        "tags": [
+          "Электричество"
+        ],
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "meterId",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PowerList"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Показания: заполнить месяц (пустые поля очищают месяц)",
+        "tags": [
+          "Электричество"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PowerDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Показания/расход не сходятся или счётчик в архиве",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/balances": {
+      "get": {
+        "summary": "Остатки: где сколько лежит (перед переводом/продажей смотреть сюда)",
+        "tags": [
+          "Помощники"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BalanceList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cbr-rate": {
+      "get": {
+        "summary": "Курс ЦБ USD/RUB на дату (общий кэш, ЦБ не спамится)",
+        "tags": [
+          "Помощники"
+        ],
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CbrRate"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Нет или неверная дата",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ЦБ не ответил или курс не опубликован",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/periods": {
+      "get": {
+        "summary": "Закрытые периоды: граница заморозки (записи этого периода и раньше менять нельзя)",
+        "tags": [
+          "Помощники"
+        ],
+        "responses": {
+          "200": {
+            "description": "boundary (год*100+месяц или null) и список закрытых периодов"
+          }
+        }
+      }
+    },
+    "/me": {
+      "get": {
+        "summary": "Кабинет: почта и подписка (активна ли запись новых сделок)",
+        "tags": [
+          "Помощники"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "summary": "Эта спецификация (без авторизации)",
+        "tags": [
+          "Помощники"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OpenAPI 3.0"
+          }
+        }
+      }
+    }
+  }
+}

@@ -5,7 +5,7 @@ description: >-
   обмены, продажи за рубли, показания электросчётчиков. Используй, когда человек
   говорит «добыл», «отправил на биржу», «продал», «вывел», «внеси показания».
   Интеграции бирж и сервисов — отдельные README в integrations/ (раздел 8).
-api_version: "1.1.0"
+api_version: "1.2.0"
 repository: https://github.com/GRinvest/nalog-miner-skill
 ---
 
@@ -149,6 +149,23 @@ nalog add power --json '{
 }'
 ```
 
+### «Прикрепи чек к выводу в рубли» / «Фото табло к показанию»
+
+Вложения — доказательство связи с реальным миром: чек (PDF/скан/фото) у вывода
+в фиат и фото табло у показания счётчика. У остальных сделок вложений нет.
+
+```bash
+# файл из чата сохрани во временный файл, затем:
+nalog attach --journal 42 --file /tmp/chek.pdf
+nalog attach --meter 3 --year 2026 --month 12 --file /tmp/tablo.png
+nalog attachments --journal 42
+nalog attachment-file --id 7 --out /tmp/chek.pdf
+```
+
+Лимиты: 5 файлов на запись, 10 МБ каждый; PDF, PNG, JPEG, WEBP, GIF, MP4, WEBM.
+Сервер проверяет содержимое по magic bytes. Закрытый период вложения не принимает
+(код 2). Удаление — `nalog attachment-delete --id 7 --yes`, только по просьбе человека.
+
 ## 6. Команды
 
 ```bash
@@ -161,6 +178,11 @@ nalog add journal --json '{…}'          # или --file draft.json, или JSO
 nalog update journal 42 --json '{…}'
 nalog delete journal 42 --yes
 nalog archive 3 | nalog restore 3       # счётчик
+nalog attach --journal 42 --file чек.pdf   # вложение к выводу в фиат
+nalog attach --meter 3 --year 2026 --month 12 --file табло.png
+nalog attachments --journal 42             # список вложений
+nalog attachment-file --id 7 --out чек.pdf # скачать
+nalog attachment-delete --id 7 --yes
 nalog pending | nalog retry             # незавершённый запрос и его безопасный повтор
 nalog call GET /journal --query limit=5 # любой путь контракта, если команды не хватает
 nalog add journal --json '{…}' --dry-run
@@ -168,6 +190,7 @@ nalog keys | version | help
 ```
 
 Флаги: `--json` `--file` `--query k=v` `--limit` `--offset` `--idem KEY` `--dry-run` `--base-url URL` `--yes`.
+Вложения: `--journal ID` `--meter ID` `--year Y` `--month M` `--out PATH` `--name NAME`.
 
 `Idempotency-Key` генерируется сам на каждую запись. Явный `--idem` нужен, только
 если ты сознательно повторяешь тот же запрос.
