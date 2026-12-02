@@ -84,7 +84,7 @@ install/                  подключение в конкретный хар�
 npm run check:contract          # снимок против прода; код 1 = сервер ушёл вперёд
 npm run check:contract -- --write   # обновить снимок, затем api_version в SKILL.md
 npm run gen:types               # типы из снимка
-npm test                        # сборка + 118 тестов
+npm test                        # сборка + 119 тестов
 ```
 
 `nalog doctor` сверяет `api_version` навыка с версией сервера и говорит, когда
