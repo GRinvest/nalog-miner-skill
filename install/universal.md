@@ -9,11 +9,13 @@ npm i -g github:GRinvest/nalog-miner-skill
 nalog version
 ```
 
-If a global install is not available:
+If a global install is not available, or `prepare` fails (`tsc` on PATH is broken):
 
 ```bash
 git clone https://github.com/GRinvest/nalog-miner-skill.git
-cd nalog-miner-skill && npm install
+cd nalog-miner-skill && npm install --ignore-scripts
+node node_modules/typescript/bin/tsc -p tsconfig.json
+chmod +x dist/src/cli.js
 node dist/src/cli.js doctor      # every command in this form
 ```
 

@@ -54,6 +54,7 @@ import {
 } from "../integrations/ankr/ankr.js";
 import {
   apiVersion,
+  assertJournalRules,
   assertMethod,
   parseId,
   resource,
@@ -374,6 +375,7 @@ async function run(): Promise<number> {
       if (!name) throw new UsageError(`name a resource: ${resourceNames().join(", ")}`);
       const r = assertMethod(name, "POST");
       const body = validateDraft(name, await readBody(args.flags));
+      if (name === "journal") assertJournalRules(body);
       out(await client(args.flags).post(r.path, { body, dryRun, idempotencyKey: idem }));
       return EXIT.ok;
     }
@@ -384,6 +386,7 @@ async function run(): Promise<number> {
       const r = assertMethod(name, "PUT");
       const id = parseId(args.positional[2]);
       const body = validateDraft(name, await readBody(args.flags));
+      if (name === "journal") assertJournalRules(body);
       out(await client(args.flags).put(`${r.path}/${id}`, { body, dryRun, idempotencyKey: idem }));
       return EXIT.ok;
     }

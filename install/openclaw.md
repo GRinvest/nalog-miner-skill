@@ -10,16 +10,39 @@ npm i -g github:GRinvest/nalog-miner-skill    # Node >= 20, build runs automatic
 nalog version
 ```
 
-## 2. Place the skill for the agent
-
-OpenClaw finds a skill as `SKILL.md` with front matter under the workspace `skills/`:
+`prepare` calls `node node_modules/typescript/bin/tsc`, not a `tsc` on PATH.
+If install still fails (a broken global `tsc`, or `prepare` exits), build locally:
 
 ```bash
-AGENT=devops    # your agent name
-mkdir -p ~/.openclaw/workspaces/$AGENT/skills/nalog-miner-skill
-cp "$(npm root -g)/nalog-miner-skill/SKILL.md" \
-   ~/.openclaw/workspaces/$AGENT/skills/nalog-miner-skill/SKILL.md
+git clone https://github.com/GRinvest/nalog-miner-skill.git /opt/nalog-miner-skill
+cd /opt/nalog-miner-skill
+npm install --ignore-scripts
+node node_modules/typescript/bin/tsc -p tsconfig.json
+chmod +x dist/src/cli.js
+ln -sf /opt/nalog-miner-skill/dist/src/cli.js /usr/local/bin/nalog
+nalog version
 ```
+
+## 2. Place the skill for the agent
+
+OpenClaw finds `SKILL.md` under the workspace `skills/`. The skill links to
+`integrations/` and `api/openapi.json` next to that file, so copy the tree, not
+only `SKILL.md`.
+
+The agent id is the workspace directory name (`ls ~/.openclaw/workspaces`).
+`devops` below is an example, not a required name.
+
+```bash
+AGENT=devops
+SRC="$(npm root -g)/nalog-miner-skill"
+DEST=~/.openclaw/workspaces/$AGENT/skills/nalog-miner-skill
+mkdir -p "$DEST"
+cp "$SRC/SKILL.md" "$DEST/"
+cp -r "$SRC/integrations" "$SRC/api" "$SRC/install" "$DEST/"
+openclaw skills list --agent "$AGENT" | grep nalog
+```
+
+`grep` must print `nalog-miner-skill`. If it does not, the agent will not see the skill.
 
 ## 3. Key and check
 
@@ -43,8 +66,10 @@ to `SKILL.md` and that `nalog` is available in the same environment where the ag
 
 ```bash
 npm i -g github:GRinvest/nalog-miner-skill
-cp "$(npm root -g)/nalog-miner-skill/SKILL.md" \
-   ~/.openclaw/workspaces/$AGENT/skills/nalog-miner-skill/SKILL.md
+SRC="$(npm root -g)/nalog-miner-skill"
+DEST=~/.openclaw/workspaces/$AGENT/skills/nalog-miner-skill
+cp "$SRC/SKILL.md" "$DEST/"
+cp -r "$SRC/integrations" "$SRC/api" "$SRC/install" "$DEST/"
 nalog doctor
 ```
 

@@ -63,7 +63,7 @@ test("the body is checked before send: a numeric quantity is exit 6", () => {
 
 test("dry-run does not hit the network and shows the request", () => {
   const r = run(
-    ["add", "journal", "--json", '{"opDate":"2026-12-01","type":"mining","assetId":1,"quantity":"32","rateUsdt":"1.9","rateCbr":"82"}', "--dry-run"],
+    ["add", "journal", "--json", '{"opDate":"2026-12-01","type":"mining","assetId":1,"quantity":"32","rateUsdt":"1.9","rateCbr":"82","txid":"payout","fromPoolId":1,"toServiceId":1,"toWalletId":1}', "--dry-run"],
     { env: { NALOG_API_KEY: "cb_live_test" } },
   );
   assert.equal(r.status, 0);
@@ -78,6 +78,21 @@ test("delete without --yes is exit 6", () => {
   const r = run(["delete", "journal", "1"], { env: { NALOG_API_KEY: "cb_live_test" } });
   assert.equal(r.status, 6);
   assert.match(JSON.parse(r.stderr).error.message, /--yes/);
+});
+
+test("dry-run rejects a mining row the server would reject", () => {
+  const r = run(
+    ["add", "journal", "--json", '{"opDate":"2026-12-01","type":"mining","assetId":1,"quantity":"32","rateUsdt":"1.9","rateCbr":"82"}', "--dry-run"],
+    { env: { NALOG_API_KEY: "cb_live_test" } },
+  );
+  assert.equal(r.status, 6);
+  assert.match(JSON.parse(r.stderr).error.message, /txid/);
+});
+
+test("list periods points at the periods command", () => {
+  const r = run(["list", "periods"]);
+  assert.equal(r.status, 6);
+  assert.match(JSON.parse(r.stderr).error.message, /nalog periods/);
 });
 
 test("unknown resource and command are exit 6", () => {

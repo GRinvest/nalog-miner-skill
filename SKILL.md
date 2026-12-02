@@ -19,14 +19,20 @@ are already implemented. A custom wrapper risks recording the same deal twice.
 
 ```bash
 npm i -g github:GRinvest/nalog-miner-skill    # Node >= 20, build runs automatically
-nalog version                                # {"package":"1.6.0","api":"1.2.0"}
+nalog version                                # {"package":"<package.json>","api":"1.2.0"}
 ```
 
-Without a global install:
+The printed package number is `package.json`. A newer number is not a stale install.
+`doctor` compares the API contract (`api`), not the package number. If `doctor` says
+the API does not match, update the repository. Do not "upgrade" only because the
+package number differs from an example.
+
+Without a global install, or if `prepare` fails because `tsc` on PATH is broken:
 
 ```bash
 git clone git@github.com:GRinvest/nalog-miner-skill.git && cd nalog-miner-skill
-npm install                                  # builds dist/
+npm install --ignore-scripts
+node node_modules/typescript/bin/tsc -p tsconfig.json
 node dist/src/cli.js doctor                 # every other command the same way
 ```
 
@@ -144,11 +150,15 @@ The server computes the swap rate from the quantities.
 
 ```bash
 nalog list meters
+nalog list power
 nalog add power --json '{
   "meterId":1,"year":2026,"month":11,"readDate":"2026-11-30",
   "meterStart":"1000","meterEnd":"1500","miningKwh":"480"
 }'
 ```
+
+An empty `items` list from `nalog list power` is normal: no readings yet, not a
+failed integration.
 
 ### "Attach a receipt to a fiat withdrawal" / "Photo of the meter display"
 
@@ -195,6 +205,11 @@ Attachments: `--journal ID` `--meter ID` `--year Y` `--month M` `--out PATH` `--
 
 `Idempotency-Key` is generated automatically for every write. Pass `--idem` only
 when you intentionally repeat the same request.
+
+`--dry-run` does not call the network, but it does reject a journal body the server
+would reject for missing fields (exit 6): mining needs `txid`, `rateUsdt`, `rateCbr`,
+pool and destination; transfer needs `txid`; fiat needs `rubReceived` and a bank.
+Catalog checks (wallet belongs to the service) still happen only on a real write (exit 2).
 
 ## 7. When something does not add up
 

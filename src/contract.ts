@@ -62,9 +62,84 @@ export function resourceNames(): string[] {
 export function resource(name: string): ResourceSpec {
   const r = RESOURCES[name];
   if (!r) {
+    if (name === "periods") {
+      throw new UsageError("periods is not a list resource. Use: nalog periods");
+    }
     throw new UsageError(`unknown resource "${name}". Available: ${resourceNames().join(", ")}`);
   }
   return r;
+}
+
+function positiveDecimal(value: unknown, field: string): number {
+  if (typeof value !== "string" || !value.trim()) {
+    throw new UsageError(`${field} is required and must be a string number`);
+  }
+  const n = Number(value.replace(",", "."));
+  if (!Number.isFinite(n)) throw new UsageError(`${field} must be a number`);
+  return n;
+}
+
+function needId(value: unknown, field: string): void {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1) {
+    throw new UsageError(`${field} is required (integer id)`);
+  }
+}
+
+/**
+ * Rules the server enforces in prepareEntry and that do not need live catalogs.
+ * Catalog membership (wallet belongs to service) still comes back as exit 2.
+ * Swap txid is required only when sending from a wallet; without catalogs we
+ * require it only if fromWalletId is set.
+ */
+export function assertJournalRules(body: Record<string, unknown>): void {
+  const type = String(body.type ?? "");
+  const opDate = String(body.opDate ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(opDate)) {
+    throw new UsageError("opDate must be YYYY-MM-DD");
+  }
+  if (!(positiveDecimal(body.quantity, "quantity") > 0)) {
+    throw new UsageError("quantity must be greater than zero");
+  }
+  const tx = String(body.txid ?? "").trim();
+  if (type === "mining") {
+    if (!(positiveDecimal(body.rateUsdt, "rateUsdt") > 0)) {
+      throw new UsageError("mining requires rateUsdt greater than zero");
+    }
+    if (!(positiveDecimal(body.rateCbr, "rateCbr") > 0)) {
+      throw new UsageError("mining requires rateCbr greater than zero (nalog cbr-rate YYYY-MM-DD)");
+    }
+    if (!tx) throw new UsageError("mining requires txid — the payout txid goes into the tax report");
+    needId(body.assetId, "assetId");
+    needId(body.fromPoolId, "fromPoolId");
+    needId(body.toServiceId, "toServiceId");
+    needId(body.toWalletId, "toWalletId");
+  } else if (type === "swap") {
+    needId(body.assetId, "assetId");
+    needId(body.toAssetId, "toAssetId");
+    if (body.assetId === body.toAssetId) {
+      throw new UsageError("swap assets must differ; the same asset is a transfer");
+    }
+    if (!(positiveDecimal(body.toQuantity, "toQuantity") > 0)) {
+      throw new UsageError("toQuantity must be greater than zero");
+    }
+    needId(body.fromServiceId, "fromServiceId");
+    if (body.fromWalletId != null && body.fromWalletId !== "" && !tx) {
+      throw new UsageError("swap from a wallet requires txid");
+    }
+  } else if (type === "transfer") {
+    needId(body.assetId, "assetId");
+    needId(body.fromServiceId, "fromServiceId");
+    needId(body.toServiceId, "toServiceId");
+    needId(body.toWalletId, "toWalletId");
+    if (!tx) throw new UsageError("transfer requires txid");
+  } else if (type === "fiat") {
+    needId(body.assetId, "assetId");
+    needId(body.fromServiceId, "fromServiceId");
+    needId(body.toBankId, "toBankId");
+    if (!(positiveDecimal(body.rubReceived, "rubReceived") > 0)) {
+      throw new UsageError("fiat requires rubReceived greater than zero");
+    }
+  }
 }
 
 export function assertMethod(name: string, method: string): ResourceSpec {

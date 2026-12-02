@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.3 — install and dry-run match real use
+
+- `prepare` / `build` call `node node_modules/typescript/bin/tsc`, not `tsc` on PATH. A broken global shim no longer fails the install. Install docs include the `--ignore-scripts` plus local `tsc` fallback.
+- Install docs copy `SKILL.md`, `integrations/`, `api/` and `install/`, not only `SKILL.md`. Agent id is the workspace directory name; check with `openclaw skills list --agent "$AGENT" | grep nalog`.
+- `nalog add/update journal` checks the fields the server requires before send, including `--dry-run` (exit 6): mining `txid` + both rates, transfer `txid`, fiat `rubReceived`. Catalog membership is still a server check (exit 2).
+- `nalog list periods` says to use `nalog periods`.
+- `SKILL.md` no longer pins a package version in the `nalog version` example. An empty `nalog list power` is a normal empty list.
+
 ## 1.6.2 — Bybit: readOnly=1 is enough
 
 A Bybit Read-Only key still lists Contract, Spot, Wallet and similar scopes.

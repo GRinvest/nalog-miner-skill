@@ -12,10 +12,14 @@ nalog version
 ## 2. Skill in the project
 
 ```bash
-SKILL="$(npm root -g)/nalog-miner-skill/SKILL.md"
+SRC="$(npm root -g)/nalog-miner-skill"
 mkdir -p .claude/skills/nalog-miner-skill
-cp "$SKILL" .claude/skills/nalog-miner-skill/SKILL.md
+cp "$SRC/SKILL.md" .claude/skills/nalog-miner-skill/
+cp -r "$SRC/integrations" "$SRC/api" "$SRC/install" .claude/skills/nalog-miner-skill/
 ```
+
+Copy the tree. `SKILL.md` links to `integrations/` and `api/openapi.json` beside it.
+If `npm i -g` fails on `prepare`, see the local-build fallback in `install/openclaw.md`.
 
 Or, if the project does not use a skills directory, add this line to `CLAUDE.md`:
 
@@ -43,6 +47,8 @@ If the agent writes `curl`, the skill was not picked up — check the path to `S
 
 ```bash
 npm i -g github:GRinvest/nalog-miner-skill
-cp "$(npm root -g)/nalog-miner-skill/SKILL.md" .claude/skills/nalog-miner-skill/SKILL.md
+SRC="$(npm root -g)/nalog-miner-skill"
+cp "$SRC/SKILL.md" .claude/skills/nalog-miner-skill/
+cp -r "$SRC/integrations" "$SRC/api" "$SRC/install" .claude/skills/nalog-miner-skill/
 nalog doctor
 ```
