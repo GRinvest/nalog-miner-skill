@@ -103,6 +103,15 @@ test("schema power lists fields and the attachments-preserved rule", () => {
   assert.match(body.hint, /PUT/);
 });
 
+test("schema tariff lists the grid fields and says fromKwh is computed", () => {
+  const r = run(["schema", "tariff"]);
+  assert.equal(r.status, 0);
+  const body = JSON.parse(r.stdout);
+  assert.ok(body.fields.some((f) => f.field === "steps[].toKwh" && /null/.test(f.type)));
+  assert.ok(body.fields.some((f) => f.field === "steps[].fromKwh" && /do not send/.test(f.note)));
+  assert.match(body.hint, /ceiling/);
+});
+
 test("delete without --yes is exit 6", () => {
   const r = run(["delete", "journal", "1"], { env: { NALOG_API_KEY: "cb_live_test" } });
   assert.equal(r.status, 6);

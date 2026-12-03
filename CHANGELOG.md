@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.3 — `nalog schema tariff`
+
+`schema` is the one place an agent asks "what fields does this take". Tariffs were
+missing from it: `nalog schema tariff` answered "use: nalog schema journal |
+nalog schema power" with exit 6, so the grid shape had to be read out of SKILL.md.
+Now it prints the grid: `validFrom`, `steps[{toKwh|null, price}]`, and an explicit
+line that `fromKwh` must not be sent — the server sets 0 for the first step and
+previous ceiling + 1 for the next. The hint also states the one-boundary rule and
+that the month cost is tiers on the sum of all meters. +1 test (126).
+
 ## 1.8.2 — The person sets only the ceiling
 
 The first step always starts at 0. The next step starts at the previous ceiling

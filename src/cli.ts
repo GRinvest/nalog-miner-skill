@@ -316,6 +316,7 @@ Other:
   nalog add journal --json '...' --dry-run
   nalog schema journal                # field / type / required by operation type
   nalog schema power                  # meter readings: strings, files optional (kept when omitted)
+  nalog schema tariff                 # grid: validFrom + steps[{toKwh|null, price}], fromKwh is computed
   nalog keys [--check] | nalog skill check --dir PATH | nalog skill install --workspace PATH | version | help
 
 Flags: --json --file --query k=v --limit --offset --idem KEY --dry-run --base-url URL --yes
@@ -738,7 +739,21 @@ async function runSchema(args: Args): Promise<number> {
     });
     return EXIT.ok;
   }
-  throw new UsageError("use: nalog schema journal | nalog schema power");
+  if (resource === "tariff" || resource === "tariffs") {
+    out({
+      resource: "tariff",
+      fields: [
+        { field: "validFrom", type: "YYYY-MM-DD", required: ["always"], note: "date the grid takes effect; may be in the past" },
+        { field: "steps", type: "[{toKwh, price}]", required: ["always"] },
+        { field: "steps[].toKwh", type: "string number | null", required: ["always"], note: "ceiling of the step; null only for the last, open-ended step" },
+        { field: "steps[].price", type: "string number > 0", required: ["always"] },
+        { field: "steps[].fromKwh", type: "—", required: [], note: "do not send: the server sets 0 for the first step, then previous ceiling + 1" },
+      ],
+      hint: "the person sets only the ceiling and the price; a gap larger than 1 kWh is rejected; 3900/3900 is one boundary, not two charges; the month cost is tiers on the sum of all meters",
+    });
+    return EXIT.ok;
+  }
+  throw new UsageError("use: nalog schema journal | nalog schema power | nalog schema tariff");
 }
 
 /** power readings are strings on the server; numbers are accepted here and stringified. */
