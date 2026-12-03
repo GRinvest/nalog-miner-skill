@@ -26,6 +26,39 @@ export type PowerPreview = {
   note?: string;
 };
 
+/**
+ * Порядок ступеней как его задал человек — до сортировки. Проверять надо именно
+ * исходный массив: bands() сортирует по потолкам, и убывание с null не последним
+ * иначе проходят молча. Возвращает проблемы (exit 6 у CLI) и предупреждения.
+ */
+export type TariffCheck = { problems: string[]; warnings: string[] };
+
+export function checkTariffOrder(steps: GridStep[], validFrom: string): TariffCheck {
+  const problems: string[] = [];
+  const warnings: string[] = [];
+  let prevTo: number | null = null;
+  let nullSeen = false;
+  steps.forEach((step, index) => {
+    if (Number(step.price) < 0) problems.push(`tariff grid from ${validFrom}: price must not be negative`);
+    if (nullSeen) problems.push(`tariff grid from ${validFrom}: step ${index + 1} comes after the open-ended step — the step without a ceiling must be last`);
+    if (step.toKwh == null || step.toKwh === "") {
+      nullSeen = true;
+      if (index !== steps.length - 1) problems.push(`tariff grid from ${validFrom}: the open-ended step (no toKwh) must be the last one, but step ${index + 1} comes after it`);
+      return;
+    }
+    const to = Number(step.toKwh);
+    if (prevTo != null && to <= prevTo) {
+      problems.push(`tariff grid from ${validFrom}: ceilings must strictly increase: step ${index + 1} ceiling ${step.toKwh} is not greater than previous ${prevTo}`);
+    }
+    prevTo = to;
+  });
+  const last = steps[steps.length - 1];
+  if (last && last.toKwh != null && last.toKwh !== "") {
+    warnings.push(`tariff grid from ${validFrom}: no open tail — volume above ${last.toKwh} kWh is priced at the last step price ${last.price}`);
+  }
+  return { problems, warnings };
+}
+
 export function monthEnd(year: number, month: number): string {
   return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
 }

@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.8.4 — a saved tariff grid is fixable; strict monotonic order
+
+1. **A saved grid is fixable while its months are open.** `POST /tariffs` with the same
+   `validFrom` is an upsert for open months instead of 422, `PUT /tariffs/{validFrom}`
+   overwrites the grid, and `DELETE /tariffs/{validFrom}` removes it — all three while the
+   grid's months are open, recalculating every affected open month. A closed period still
+   refuses. New CLI command: `nalog update tariff --from DATE --file grid.json` (PUT).
+2. **Strict monotonicity on create.** Ceilings must strictly increase in the order given;
+   `null` only once, at the last position. Previously `assignStepStarts` sorted first, so
+   decreasing bounds and a mid-array `null` passed silently with EXIT=0. Now both are
+   rejected; `--dry-run` checks it locally and exits 6.
+3. **`usedInMonths` in POST/PUT response** — e.g. `["2026-11"]` — so an agent sees the grid
+   already prices a month before attempting delete. A grid without an open tail gets a
+   warning that volume above the last ceiling is priced at its price.
+
+`api_version` 1.6.0. Tests 126 → 129.
+
 ## 1.8.3 — `nalog schema tariff`
 
 `schema` is the one place an agent asks "what fields does this take". Tariffs were

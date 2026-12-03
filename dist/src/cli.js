@@ -7,7 +7,7 @@
  * Exit code: 0 success · 2 data/rule · 3 key · 4 rate limit · 5 outcome unknown · 6 usage error.
  */
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { previewPower } from "./tariffs.js";
+import { checkTariffOrder, previewPower } from "./tariffs.js";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { KEY_PREFIX, baseUrl, configDir, ensureConfigDir, keysFilePath, listConfiguredServices, readPending, resolveAnkrKey, resolveBybitCreds, resolveKey, resolveSafetradeCreds, saveAnkrKey, saveBybitCreds, saveKey, saveSafetradeCreds, } from "./config.js";
@@ -407,7 +407,14 @@ async function run() {
                 if (!Array.isArray(body.steps) || body.steps.length === 0) {
                     throw new UsageError("tariff needs steps: [{toKwh|null, price}] — do not send fromKwh, the server sets 0 then ceiling+1");
                 }
-                out(await client(args.flags).post("/tariffs", { body, dryRun, idempotencyKey: idem }));
+                // Порядок проверяем локально, до сети: dry-run не ходит в интернет, и
+                // мусорная сетка (убывание, null не последним) должна давать exit 6.
+                const check = checkTariffOrder(body.steps, String(body.validFrom));
+                if (check.problems.length)
+                    throw new UsageError(check.problems[0] ?? "Сетка неверна");
+                const result = (await client(args.flags).post("/tariffs", { body, dryRun, idempotencyKey: idem }));
+                const serverWarnings = Array.isArray(result.warnings) ? result.warnings : [];
+                out({ ...result, warnings: [...new Set([...check.warnings, ...serverWarnings])] });
                 return EXIT.ok;
             }
             const name = rawName;
@@ -426,6 +433,24 @@ async function run() {
             const name = args.positional[1];
             if (!name)
                 throw new UsageError(`name a resource: ${resourceNames().join(", ")}`);
+            if (name === "tariff" || name === "tariffs") {
+                const from = str(args.flags, "from") ?? args.positional[2];
+                if (!from || !/^\d{4}-\d{2}-\d{2}$/.test(from)) {
+                    throw new UsageError("update tariff requires --from YYYY-MM-DD (the grid's validFrom)");
+                }
+                const body = asBody(await readBody(args.flags));
+                body.validFrom = from;
+                if (!Array.isArray(body.steps) || body.steps.length === 0) {
+                    throw new UsageError("tariff needs steps: [{toKwh|null, price}] — do not send fromKwh, the server sets 0 then ceiling+1");
+                }
+                const check = checkTariffOrder(body.steps, from);
+                if (check.problems.length)
+                    throw new UsageError(check.problems[0] ?? "Сетка неверна");
+                const result = (await client(args.flags).put(`/tariffs/${from}`, { body, dryRun, idempotencyKey: idem }));
+                const serverWarnings = Array.isArray(result.warnings) ? result.warnings : [];
+                out({ ...result, warnings: [...new Set([...check.warnings, ...serverWarnings])] });
+                return EXIT.ok;
+            }
             const r = assertMethod(name, "PUT");
             const body = validateDraft(name, coercePowerNumbers(name, await readBody(args.flags)));
             if (name === "journal")

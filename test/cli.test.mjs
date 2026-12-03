@@ -21,7 +21,7 @@ test("version returns JSON with the contract version", () => {
   const r = run(["version"]);
   assert.equal(r.status, 0);
   const body = JSON.parse(r.stdout);
-  assert.equal(body.api, "1.5.0");
+  assert.equal(body.api, "1.6.0");
   assert.ok(body.package);
 });
 
@@ -125,6 +125,42 @@ test("dry-run rejects a mining row the server would reject", () => {
   );
   assert.equal(r.status, 6);
   assert.match(JSON.parse(r.stderr).error.message, /txid/);
+});
+
+test("dry-run rejects decreasing tariff bounds with exit 6", () => {
+  const r = run(
+    ["add", "tariff", "--from", "2030-02-01",
+      "--json", '{"steps":[{"toKwh":"6000","price":"4"},{"toKwh":"3900","price":"8"}]}',
+      "--dry-run"],
+    { env: { NALOG_API_KEY: "cb_live_test" } },
+  );
+  assert.equal(r.status, 6);
+  assert.match(JSON.parse(r.stderr).error.message, /strictly increase/);
+});
+
+test("dry-run rejects null not last with exit 6", () => {
+  const r = run(
+    ["add", "tariff", "--from", "2030-02-01",
+      "--json", '{"steps":[{"toKwh":null,"price":"4"},{"toKwh":"6000","price":"8"}]}',
+      "--dry-run"],
+    { env: { NALOG_API_KEY: "cb_live_test" } },
+  );
+  assert.equal(r.status, 6);
+  assert.match(JSON.parse(r.stderr).error.message, /open-ended step/);
+});
+
+test("update tariff dry-run sends PUT /tariffs/{validFrom}", () => {
+  const r = run(
+    ["update", "tariff", "--from", "2030-01-01",
+      "--json", '{"steps":[{"toKwh":"3900","price":"4.5"},{"toKwh":null,"price":"5.2"}]}',
+      "--dry-run"],
+    { env: { NALOG_API_KEY: "cb_live_test" } },
+  );
+  assert.equal(r.status, 0, r.stderr);
+  const body = JSON.parse(r.stdout);
+  assert.equal(body.dryRun, true);
+  assert.equal(body.method, "PUT");
+  assert.match(body.url, /\/tariffs\/2030-01-01$/);
 });
 
 test("list periods points at the periods command", () => {

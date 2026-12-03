@@ -4,6 +4,34 @@
  * can show the same tier breakdown without a request; a mismatch with the server
  * result is reported as a warning after a real save.
  */
+export function checkTariffOrder(steps, validFrom) {
+    const problems = [];
+    const warnings = [];
+    let prevTo = null;
+    let nullSeen = false;
+    steps.forEach((step, index) => {
+        if (Number(step.price) < 0)
+            problems.push(`tariff grid from ${validFrom}: price must not be negative`);
+        if (nullSeen)
+            problems.push(`tariff grid from ${validFrom}: step ${index + 1} comes after the open-ended step — the step without a ceiling must be last`);
+        if (step.toKwh == null || step.toKwh === "") {
+            nullSeen = true;
+            if (index !== steps.length - 1)
+                problems.push(`tariff grid from ${validFrom}: the open-ended step (no toKwh) must be the last one, but step ${index + 1} comes after it`);
+            return;
+        }
+        const to = Number(step.toKwh);
+        if (prevTo != null && to <= prevTo) {
+            problems.push(`tariff grid from ${validFrom}: ceilings must strictly increase: step ${index + 1} ceiling ${step.toKwh} is not greater than previous ${prevTo}`);
+        }
+        prevTo = to;
+    });
+    const last = steps[steps.length - 1];
+    if (last && last.toKwh != null && last.toKwh !== "") {
+        warnings.push(`tariff grid from ${validFrom}: no open tail — volume above ${last.toKwh} kWh is priced at the last step price ${last.price}`);
+    }
+    return { problems, warnings };
+}
 export function monthEnd(year, month) {
     return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
 }

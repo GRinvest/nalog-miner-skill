@@ -5,7 +5,7 @@ description: >-
   transfers, swaps, fiat sales, electricity meter readings. Use when the human
   says they mined, sent to an exchange, sold, withdrew, or wants meter readings
   recorded. Exchange and service integrations live in integrations/ (section 8).
-api_version: "1.5.0"
+api_version: "1.6.0"
 repository: https://github.com/GRinvest/nalog-miner-skill
 ---
 
@@ -190,13 +190,20 @@ A grid is a set of steps sharing one effective date (`validFrom`). A month is
 priced once, on the sum of every meter's consumption, by the grid effective at
 that month's end. Replacing a grid recalculates every still-open month that uses
 it. A closed period cannot be changed — open it in the cabinet, or add a later grid.
-There is no `recalc` command: cost is computed when the month is read.
+Cost is computed when the month is read, so a replaced grid recalculates every open
+month on read; a separate `recalc` command is not needed. `POST` with the same
+`validFrom` is an upsert while its months are open, `PUT /tariffs/{validFrom}`
+overwrites the grid under the same rule, and `DELETE /tariffs/{validFrom}` removes it
+while its months are open — a closed period still refuses all three. The response
+carries `usedInMonths: ["2026-11"]`, so you see the grid already prices a month
+before trying to delete it.
 
 ```bash
 nalog tariffs                      # all grids; also caches them locally for --dry-run
 nalog tariffs --date 2027-01-01    # grid effective at that date
-nalog add tariff --from 2027-01-01 --file /tmp/grid.json
-nalog delete tariff --from 2027-01-01 --yes
+nalog add tariff --from 2027-01-01 --file /tmp/grid.json      # same validFrom = upsert while open
+nalog update tariff --from 2027-01-01 --file /tmp/grid.json   # PUT /tariffs/{validFrom}
+nalog delete tariff --from 2027-01-01 --yes                  # allowed while open
 ```
 
 Grid file: `{"validFrom":"2027-01-01","steps":[{"toKwh":"3900","price":"3.71"},{"toKwh":"6000","price":"7.07"},{"toKwh":null,"price":"9.48"}]}`.
@@ -206,6 +213,12 @@ The next step starts at the previous ceiling plus 1: a ceiling of 3900 means
 the next step starts at 3901. The same number is never both an end and a start.
 The kWh on the ceiling stays in the earlier step, so the bill does not drop
 that kilowatt-hour. An empty `toKwh` is only allowed on the last step.
+
+Ceilings must strictly increase in the order given, and `null` may appear only once,
+at the last position. The server rejects decreasing bounds and a `null` that is not
+last; `--dry-run` checks the same rules locally and exits 6. A grid without an open
+tail is accepted with a warning: volume above the last ceiling is priced at that
+step's price, so state it explicitly.
 
 The month result (`nalog call GET /power/month --query year=2026 --query month=11`)
 carries `totalKwh`, `costRub`, `tariffValidFrom` and `byStep[]`. Tiers run on the

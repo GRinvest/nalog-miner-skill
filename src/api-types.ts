@@ -2139,7 +2139,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Тарифы: задать сетку с даты (старые сетки сохраняются, прошлые месяцы не пересчитываются) */
+        /** Тарифы: задать сетку с даты; та же validFrom = перезапись, пока её месяцы открыты */
         post: {
             parameters: {
                 query?: never;
@@ -2159,10 +2159,10 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["OkResult"];
+                        "application/json": components["schemas"]["TariffSaveResult"];
                     };
                 };
-                /** @description Сетка уже использована в расчёте — добавьте сетку с более поздней датой */
+                /** @description Сетка уже использована в закрытом периоде — добавьте сетку с более поздней датой */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -2191,9 +2191,48 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /** Тарифы: исправить сетку (перезапись, пока её месяцы не закрыты) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    validFrom: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TariffDraft"];
+                };
+            };
+            responses: {
+                /** @description Успех */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TariffSaveResult"];
+                    };
+                };
+                /** @description Сетка уже использована в закрытом периоде */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: {
+                                message?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
         post?: never;
-        /** Тарифы: удалить сетку (нельзя, если она использована в расчёте) */
+        /** Тарифы: удалить сетку (нельзя, если она использована в закрытом периоде) */
         delete: {
             parameters: {
                 query?: never;
@@ -2214,7 +2253,7 @@ export interface paths {
                         "application/json": components["schemas"]["OkResult"];
                     };
                 };
-                /** @description Сетка использована в расчёте */
+                /** @description Сетка использована в закрытом периоде */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -2582,7 +2621,7 @@ export interface components {
         PowerList: {
             items?: components["schemas"]["PowerRow"][];
         };
-        /** @description Нижнюю границу не передают. Первая ступень всегда с 0. Следующая начинается сама: предыдущий потолок + 1. Человек задаёт только потолок и цену. */
+        /** @description Нижнюю границу не передают. Первая ступень всегда с 0. Следующая начинается сама: предыдущий потолок + 1. Человек задаёт только потолок и цену. Потолки строго возрастают в порядке массива. null — только у последней ступени и только один раз. Если последняя ступень с потолком — объём выше него считается по её цене, это предупреждение в ответе. */
         TariffStepDraft: {
             /** @description Потолок ступени, кВт·ч от нуля. Пусто только у последней ступени. */
             toKwh?: string | null;
@@ -2600,6 +2639,16 @@ export interface components {
         };
         TariffGridList: {
             items?: components["schemas"]["TariffGrid"][];
+        };
+        TariffSaveResult: {
+            ok?: boolean;
+            /** Format: date */
+            validFrom?: string;
+            /** @description Сколько ступеней сохранено */
+            steps?: number;
+            /** @description Месяцы, которые уже считаются по этой сетке: YYYY-MM. Если непусто — сетка участвует в расчёте. */
+            usedInMonths?: string[];
+            warnings?: string[];
         };
         /**
          * @example {
