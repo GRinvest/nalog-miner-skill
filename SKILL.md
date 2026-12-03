@@ -187,9 +187,10 @@ as strings (`nalog schema power` shows the field table).
 ### "Set the electricity tariff grid"
 
 A grid is a set of steps sharing one effective date (`validFrom`). A month is
-priced by the grid effective at that month's end, so a new grid from January 1
-never recalculates December or earlier. A grid already used in a priced month
-cannot be edited or deleted — add a later-dated grid instead.
+priced once, on the sum of every meter's consumption, by the grid effective at
+that month's end. Replacing a grid recalculates every still-open month that uses
+it. A closed period cannot be changed — open it in the cabinet, or add a later grid.
+There is no `recalc` command: cost is computed when the month is read.
 
 ```bash
 nalog tariffs                      # all grids; also caches them locally for --dry-run
@@ -198,11 +199,17 @@ nalog add tariff --from 2027-01-01 --file /tmp/grid.json
 nalog delete tariff --from 2027-01-01 --yes
 ```
 
-Grid file: `{"validFrom":"2027-01-01","steps":[{"fromKwh":"0","toKwh":"3000","price":"4.5"},{"fromKwh":"3001","toKwh":null,"price":"5.2"}]}`.
+Grid file: `{"validFrom":"2027-01-01","steps":[{"fromKwh":"0","toKwh":"3000","price":"4.5"},{"fromKwh":"3000","toKwh":null,"price":"5.2"}]}`.
+
+The next step starts at the previous ceiling, so `toKwh` 3000 and the next
+`fromKwh` 3000 is one boundary, not two charges. Do not "fix" it to 3001.
+3900/3901 leaves a 1 kWh label gap and does not change the bill: later `fromKwh`
+is not an input to the walk. A gap larger than 1 kWh is rejected.
 
 The month result (`nalog call GET /power/month --query year=2026 --query month=11`)
-carries `totalKwh`, `costRub`, `tariffValidFrom` and `byStep[]` — the tier
-breakdown is computed on the server, never by the client.
+carries `totalKwh`, `costRub`, `tariffValidFrom` and `byStep[]`. Tiers run on the
+month sum, on the server. Kopecks use half-up rounding to 2 digits; the last band
+absorbs the rounding drift so the band sum equals `costRub`.
 
 `--dry-run` for `add/update power` stays offline: it prices the month from the
 cached grids and marks the result `"source":"local-cache"`. After a real save the

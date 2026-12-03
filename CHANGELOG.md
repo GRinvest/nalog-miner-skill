@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.1 — Tariff steps are one boundary, billed on the month sum
+
+A step that starts at the previous ceiling (`toKwh` 3900, next `fromKwh` 3900) is one
+boundary, not two charges. Do not rewrite it to 3901: later `fromKwh` is not an input
+to the walk, and a 1 kWh label gap does not change the bill. A gap larger than 1 kWh
+is rejected. Cost is one walk of the month sum. Replacing a grid recalculates still-open
+months; a closed period cannot be changed. There is no `recalc` command.
+
 ## 1.8.0 — Effective-dated tariff grids
 
 Tariffs can now be set through the API and are versioned by an effective date.
