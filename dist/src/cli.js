@@ -251,7 +251,7 @@ Ankr RPC (chain, read-only; details: integrations/ankr/README.md):
 Electricity tariffs (grids are effective-dated; past months never recalculate):
   nalog tariffs [--date YYYY-MM-DD]      # grid at date; no date = all grids + local cache for --dry-run
   nalog add tariff --from 2027-01-01 --file grid.json
-                                         # {"validFrom":"2027-01-01","steps":[{"fromKwh":"0","toKwh":"3000","price":"4.5"},…]}
+                                         # steps: [{toKwh, price}] — fromKwh is computed (0, then ceiling+1)
   nalog delete tariff --from 2027-01-01 --yes
 
 Other:
@@ -404,7 +404,7 @@ async function run() {
                     throw new UsageError("tariff needs validFrom YYYY-MM-DD (in the body or --from)");
                 }
                 if (!Array.isArray(body.steps) || body.steps.length === 0) {
-                    throw new UsageError("tariff needs steps: [{fromKwh, toKwh|null, price}]");
+                    throw new UsageError("tariff needs steps: [{toKwh|null, price}] — do not send fromKwh, the server sets 0 then ceiling+1");
                 }
                 out(await client(args.flags).post("/tariffs", { body, dryRun, idempotencyKey: idem }));
                 return EXIT.ok;

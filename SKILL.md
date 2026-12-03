@@ -5,7 +5,7 @@ description: >-
   transfers, swaps, fiat sales, electricity meter readings. Use when the human
   says they mined, sent to an exchange, sold, withdrew, or wants meter readings
   recorded. Exchange and service integrations live in integrations/ (section 8).
-api_version: "1.4.0"
+api_version: "1.5.0"
 repository: https://github.com/GRinvest/nalog-miner-skill
 ---
 
@@ -199,12 +199,13 @@ nalog add tariff --from 2027-01-01 --file /tmp/grid.json
 nalog delete tariff --from 2027-01-01 --yes
 ```
 
-Grid file: `{"validFrom":"2027-01-01","steps":[{"fromKwh":"0","toKwh":"3000","price":"4.5"},{"fromKwh":"3000","toKwh":null,"price":"5.2"}]}`.
+Grid file: `{"validFrom":"2027-01-01","steps":[{"toKwh":"3900","price":"3.71"},{"toKwh":"6000","price":"7.07"},{"toKwh":null,"price":"9.48"}]}`.
 
-The next step starts at the previous ceiling, so `toKwh` 3000 and the next
-`fromKwh` 3000 is one boundary, not two charges. Do not "fix" it to 3001.
-3900/3901 leaves a 1 kWh label gap and does not change the bill: later `fromKwh`
-is not an input to the walk. A gap larger than 1 kWh is rejected.
+Do not send `fromKwh`. The server sets it. The first step always starts at 0.
+The next step starts at the previous ceiling plus 1: a ceiling of 3900 means
+the next step starts at 3901. The same number is never both an end and a start.
+The kWh on the ceiling stays in the earlier step, so the bill does not drop
+that kilowatt-hour. An empty `toKwh` is only allowed on the last step.
 
 The month result (`nalog call GET /power/month --query year=2026 --query month=11`)
 carries `totalKwh`, `costRub`, `tariffValidFrom` and `byStep[]`. Tiers run on the

@@ -2582,13 +2582,14 @@ export interface components {
         PowerList: {
             items?: components["schemas"]["PowerRow"][];
         };
+        /** @description Нижнюю границу не передают. Первая ступень всегда с 0. Следующая начинается сама: предыдущий потолок + 1. Человек задаёт только потолок и цену. */
         TariffStepDraft: {
-            /** @description Нижняя граница ступени, кВт·ч */
-            fromKwh: string;
-            /** @description Верхняя граница; пусто только у последней ступени */
+            /** @description Потолок ступени, кВт·ч от нуля. Пусто только у последней ступени. */
             toKwh?: string | null;
             /** @description ₽ за кВт·ч */
             price: string;
+            /** @description Ответ сервера. В запросе игнорируется: считается само (0, затем потолок+1). */
+            fromKwh?: string;
         };
         TariffGrid: {
             /** Format: date */
@@ -2605,14 +2606,16 @@ export interface components {
          *       "validFrom": "2027-01-01",
          *       "steps": [
          *         {
-         *           "fromKwh": "0",
-         *           "toKwh": "3000",
-         *           "price": "4.5"
+         *           "toKwh": "3900",
+         *           "price": "3.71"
          *         },
          *         {
-         *           "fromKwh": "3001",
+         *           "toKwh": "6000",
+         *           "price": "7.07"
+         *         },
+         *         {
          *           "toKwh": null,
-         *           "price": "5.2"
+         *           "price": "9.48"
          *         }
          *       ]
          *     }

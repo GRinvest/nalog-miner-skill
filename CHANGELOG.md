@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.2 — The person sets only the ceiling
+
+The first step always starts at 0. The next step starts at the previous ceiling
+plus 1: a ceiling of 3900 means the next step starts at 3901. Do not send
+`fromKwh`. The same number is never both an end and a start. The kilowatt-hour
+on the ceiling stays in the earlier step, so the bill does not drop it.
+
 ## 1.8.1 — Tariff steps are one boundary, billed on the month sum
 
 A step that starts at the previous ceiling (`toKwh` 3900, next `fromKwh` 3900) is one
