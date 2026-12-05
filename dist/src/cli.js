@@ -650,7 +650,7 @@ const JOURNAL_FIELDS = [
     { field: "txid", type: "string", required: ["mining", "transfer"], note: "swap from a wallet also requires it" },
     { field: "comment", type: "string", required: [] },
     { field: "rateUsdt", type: "decimal > 0", required: ["mining"] },
-    { field: "rateCbr", type: "decimal > 0", required: ["mining"], note: "nalog cbr-rate YYYY-MM-DD" },
+    { field: "rateCbr", type: "decimal > 0", required: [], note: "filled by the server from the official CBR rate on opDate; do not send it" },
     { field: "fromPoolId", type: "int", required: ["mining"] },
     { field: "toServiceId", type: "int", required: ["mining", "transfer"] },
     { field: "toWalletId", type: "int", required: ["mining", "transfer"], note: "id from `nalog list wallets`, not from balances" },

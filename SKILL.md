@@ -98,7 +98,7 @@ Verified by live API calls, not from docs:
 2. **Dates** — `YYYY-MM-DD`.
 3. **A journal row needs a wallet id**, including an exchange. Take it from `nalog list wallets` for that service and asset. `nalog balances` may show `walletId: null` for an exchange balance — that is the balance view, not the id to write. A wallet that does not belong to the service and asset is `422`.
 4. **`txid` is required** for `mining` and `transfer`, and for `swap` when sending from a wallet. For mining it is the payout txid — it goes into the tax report. Without it the server rejects the row.
-5. **Mining**: both rates are required — `rateUsdt` (coin price in USDT on the date) and `rateCbr` (CBR USD/RUB rate). Take the CBR rate **only from the server**: `nalog cbr-rate YYYY-MM-DD`. Do not call cbr.ru and do not invent a rate.
+5. **Mining**: `rateUsdt` (coin price in USDT on the date) is required. **Do not send `rateCbr`** — the server fills the official CBR USD/RUB rate for `opDate` itself. `nalog cbr-rate YYYY-MM-DD` only previews the rate. Do not call cbr.ru and do not invent a rate.
 6. **Fiat sale** (`type: "fiat"`): `rubReceived` is required — how many rubles **actually** arrived on the card — and `toBankId` from `nalog list banks`. Rates are not needed; the server computes cost basis.
 7. **Before a debit** — `nalog balances`. You cannot debit more than the balance.
 8. **A closed period cannot be changed**: `nalog periods` → `boundary` (`year*100+month`). The server rejects rows in that period and earlier. Only the human opens a period in the cabinet.
@@ -114,11 +114,11 @@ nalog list assets      # find the coin: ticker + network → assetId
 nalog list pools       # pool → fromPoolId
 nalog list services    # exchange/wallet → toServiceId
 nalog list wallets     # wallet of that service and asset → toWalletId
-nalog cbr-rate 2026-12-01
+nalog cbr-rate 2026-12-01   # optional: preview of the official rate; not sent
 nalog add journal --json '{
   "opDate":"2026-12-01","type":"mining",
   "assetId":1,"fromPoolId":1,"toServiceId":1,"toWalletId":1,
-  "quantity":"32","rateUsdt":"1.92","rateCbr":"82.3692",
+  "quantity":"32","rateUsdt":"1.92",
   "txid":"<payout txid>"
 }'
 ```
@@ -279,7 +279,7 @@ when you intentionally repeat the same request.
 
 `--dry-run` works on `add` and `update`. It does not call the network, but it does
 reject a journal body the server would reject for missing fields (exit 6): mining needs
-`txid`, `rateUsdt`, `rateCbr`, pool and destination; transfer needs `txid`; fiat needs
+`txid`, `rateUsdt`, pool and destination (the CBR rate is filled by the server, do not send it); transfer needs `txid`; fiat needs
 `rubReceived` and a bank. Catalog checks (wallet belongs to the service) still happen
 only on a real write (exit 2).
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.5 — The agent never sends the CBR rate
+
+For `mining`, `rateCbr` is no longer required and must not be sent: the server
+fills the official CBR USD/RUB rate for `opDate` itself. The skill no longer
+rejects a mining draft without `rateCbr`, `schema journal` marks the field as
+server-filled, and `SKILL.md` says the same. `nalog cbr-rate` is preview only.
+
 ## 1.8.4 — a saved tariff grid is fixable; strict monotonic order
 
 1. **A saved grid is fixable while its months are open.** `POST /tariffs` with the same

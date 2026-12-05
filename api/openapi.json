@@ -224,7 +224,7 @@
           },
           "rateCbr": {
             "type": "string",
-            "description": "Курс ЦБ USD/RUB на дату (обязателен для добычи; берите из /cbr-rate)"
+            "description": "Курс ЦБ USD/RUB на дату. Для добычи сервер подставляет официальный курс сам; присланное значение игнорируется"
           },
           "rubReceived": {
             "type": "string",
@@ -1047,7 +1047,7 @@
         "tags": [
           "Сделки"
         ],
-        "description": "Те же проверки, что у веб-формы. Для добычи: fromPoolId, toServiceId/toWalletId, rateUsdt и rateCbr > 0. Для продажи за рубли: rubReceived — фактически полученные рубли. Повтор с тем же Idempotency-Key не создаёт дубль.",
+        "description": "Те же проверки, что у веб-формы. Для добычи: fromPoolId, toServiceId/toWalletId и rateUsdt. Курс ЦБ сервер берёт сам на дату операции. Для продажи за рубли: rubReceived — фактически полученные рубли. Повтор с тем же Idempotency-Key не создаёт дубль.",
         "parameters": [
           {
             "name": "Idempotency-Key",

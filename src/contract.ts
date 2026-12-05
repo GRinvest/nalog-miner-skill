@@ -106,9 +106,6 @@ export function assertJournalRules(body: Record<string, unknown>): void {
     if (!(positiveDecimal(body.rateUsdt, "rateUsdt") > 0)) {
       throw new UsageError("mining requires rateUsdt greater than zero");
     }
-    if (!(positiveDecimal(body.rateCbr, "rateCbr") > 0)) {
-      throw new UsageError("mining requires rateCbr greater than zero (nalog cbr-rate YYYY-MM-DD)");
-    }
     if (!tx) throw new UsageError("mining requires txid — the payout txid goes into the tax report");
     needId(body.assetId, "assetId");
     needId(body.fromPoolId, "fromPoolId");
