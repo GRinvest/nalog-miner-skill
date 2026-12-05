@@ -6,7 +6,7 @@
  * stderr: JSON {error:{message,status,exit}}.
  * Exit code: 0 success · 2 data/rule · 3 key · 4 rate limit · 5 outcome unknown · 6 usage error.
  */
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { checkTariffOrder, previewPower, type GridStep, type TariffGrid } from "./tariffs.js";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -939,6 +939,26 @@ function coercePowerNumbers(name: string, body: unknown): Record<string, unknown
  * `install` кладёт дерево в <workspace>/skills/…, а `update` освежает уже
  * лежащую копию: после каждого релиза SKILL.md/CHANGELOG иначе отстают.
  */
+/** Относительные пути файлов источника — чтобы сравнить копию с пакетом. */
+function collectFiles(root: string, rel: string): string[] {
+  const abs = join(root, rel);
+  if (!existsSync(abs)) return [];
+  let st: ReturnType<typeof statSync>;
+  try {
+    st = statSync(abs);
+  } catch {
+    return [];
+  }
+  if (st.isFile()) return [rel];
+  const out: string[] = [];
+  for (const entry of readdirSync(abs, { withFileTypes: true })) {
+    const child = join(rel, entry.name);
+    if (entry.isDirectory()) out.push(...collectFiles(root, child));
+    else out.push(child);
+  }
+  return out;
+}
+
 async function runSkillUpdate(args: Args): Promise<number> {
   const dir = str(args.flags, "dir") ?? process.cwd();
   if (!existsSync(dir)) throw new UsageError(`directory not found: ${dir}`);
@@ -946,10 +966,27 @@ async function runSkillUpdate(args: Args): Promise<number> {
     throw new UsageError(`no SKILL.md in ${dir} — use nalog skill install --workspace <workspace>`);
   }
   const root = fileURLToPath(new URL("../../", import.meta.url));
+  const items = ["SKILL.md", "integrations", "api", "install", "README.md", "CHANGELOG.md"];
   const copied: string[] = [];
-  for (const item of ["SKILL.md", "integrations", "api", "install", "README.md", "CHANGELOG.md"]) {
+  const changed: string[] = [];
+  const unchanged: string[] = [];
+  for (const item of items) {
     const src = join(root, item);
     if (!existsSync(src)) continue;
+    // Сравниваем побайтово до копирования: агент должен видеть разницу между
+    // «ничего не поменялось» и «обновил N файлов», а не только ok: true.
+    for (const rel of collectFiles(root, item)) {
+      const dest = join(dir, rel);
+      let same = false;
+      if (existsSync(dest)) {
+        try {
+          same = readFileSync(join(root, rel)).equals(readFileSync(dest));
+        } catch {
+          same = false;
+        }
+      }
+      (same ? unchanged : changed).push(rel);
+    }
     cpSync(src, join(dir, item), { recursive: true });
     copied.push(item);
   }
@@ -957,6 +994,9 @@ async function runSkillUpdate(args: Args): Promise<number> {
     ok: true,
     dir,
     copied,
+    changed,
+    unchanged,
+    upToDate: changed.length === 0,
     next: [`nalog skill check --dir ${dir}`],
   });
   return EXIT.ok;

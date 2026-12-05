@@ -363,3 +363,26 @@ test("skill update refreshes docs in a copy", () => {
   const after = run(["skill", "check", "--dir", dest]);
   assert.equal(after.status, 0, after.stdout);
 });
+
+test("skill update reports changed and unchanged files", () => {
+  const ws = mkdtempSync(join(tmpdir(), "nalog-skill-diff-"));
+  const inst = run(["skill", "install", "--workspace", ws]);
+  assert.equal(inst.status, 0, inst.stderr);
+  const dest = JSON.parse(inst.stdout).dest;
+
+  const fresh = run(["skill", "update", "--dir", dest]);
+  assert.equal(fresh.status, 0, fresh.stderr);
+  const freshBody = JSON.parse(fresh.stdout);
+  assert.ok(Array.isArray(freshBody.changed));
+  assert.ok(Array.isArray(freshBody.unchanged));
+  assert.equal(freshBody.changed.length, 0);
+  assert.equal(freshBody.upToDate, true);
+  assert.ok(freshBody.unchanged.includes("SKILL.md"));
+
+  writeFileSync(join(dest, "SKILL.md"), "---\napi_version: \"0.0.1\"\n---\nstale\n");
+  const second = run(["skill", "update", "--dir", dest]);
+  assert.equal(second.status, 0, second.stderr);
+  const secondBody = JSON.parse(second.stdout);
+  assert.deepEqual(secondBody.changed, ["SKILL.md"]);
+  assert.equal(secondBody.upToDate, false);
+});

@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.9.7 — changed/unchanged in skill update, and the docs finally match
+
+1. **`nalog skill update` reports what it actually did.** The answer now carries
+   `changed` and `unchanged` file lists (plus `upToDate`), compared byte-for-byte
+   before copying. Previously every run answered `ok: true` with a flat `copied`
+   list, so an agent could not tell "nothing to do" from "rewrote 12 files".
+2. **SKILL.md documents `skill update` and the `deleted` flag.** Both shipped in
+   1.9.6 but were written only into this changelog — the exact mistake already
+   reported on 1.9.3. SKILL.md is what the agent loads, so the changelog alone
+   means the feature does not exist for it. Fixed at the source too: the install
+   section now explains `skill update`, and the power section explains
+   `delete power` returns `{ok, deleted}` where `false` means the month was
+   already empty.
+
+
 ## 1.9.6 — a partial power body is not a delete, deleted flag, skill update
 
 1. **`add power` no longer cries "would DELETE the month" for a partial body.**

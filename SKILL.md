@@ -72,6 +72,11 @@ local dry-run checks.
 In a workspace harness (OpenClaw and similar), `nalog skill install --workspace <path>`
 copies this tree into `<path>/skills/nalog-miner-skill` and prints the check commands.
 
+`nalog skill update --dir <path>` refreshes an existing copy in place — `SKILL.md`,
+`api/`, `integrations/`, `install/`, `README.md`, `CHANGELOG.md` — and reports
+`changed` / `unchanged` file lists. Run it after a package upgrade instead of copying
+files by hand; `skill check` prints it in `next` whenever it finds drift.
+
 ## 2. Key and readiness
 
 The **human** creates the key: cabinet → Settings → API. Shape: `cb_live_…`.
@@ -187,6 +192,8 @@ as strings (`nalog schema power` shows the field table).
 
 To clear a month, use `nalog delete power --meter ID --year Y --month M --yes` —
 it reads as a delete and sends the empty-readings body the server treats as one.
+The answer is `{ok, deleted}`: `deleted: false` means the month was already empty and
+nothing was removed, so do not report a successful deletion to the human.
 
 To fix a month, use `nalog update power` with the same key fields: PUT edits the
 existing month instead of creating one. Attachments are not part of this body —
