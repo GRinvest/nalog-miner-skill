@@ -21,7 +21,7 @@ test("version returns JSON with the contract version", () => {
   const r = run(["version"]);
   assert.equal(r.status, 0);
   const body = JSON.parse(r.stdout);
-  assert.equal(body.api, "2.3.0");
+  assert.equal(body.api, "2.4.0");
   assert.ok(body.cliPackage);
 });
 
@@ -460,4 +460,15 @@ test("--preview with --dry-run explains it cannot show server fields", () => {
   assert.equal(body.dryRun, true);
   assert.match(body.previewNote, /needs a real write/);
   assert.ok(!body.row);
+});
+
+test("attach answers with ok like every other mutation", () => {
+  const dir = mkdtempSync(join(tmpdir(), "nalog-att3-"));
+  const file = join(dir, "x.png");
+  writeFileSync(file, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  const r = run(["attach", "journal", "210", "--file", file, "--dry-run"], { env: { NALOG_API_KEY: "***" } });
+  assert.equal(r.status, 0, r.stderr);
+  const body = JSON.parse(r.stdout);
+  assert.equal(body.ok, true);
+  assert.equal(body.dryRun, true);
 });

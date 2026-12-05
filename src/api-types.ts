@@ -2603,8 +2603,10 @@ export interface components {
             toAssetId?: number | null;
             quantity?: string;
             toQuantity?: string | null;
-            rateUsdt?: string;
-            rateCbr?: string;
+            /** @description null у вывода в рубли: курс там неприменим */
+            rateUsdt?: string | null;
+            /** @description null у вывода в рубли; у добычи — официальный курс ЦБ */
+            rateCbr?: string | null;
             rubReceived?: string | null;
             fromPoolId?: number | null;
             fromServiceId?: number | null;
@@ -2612,7 +2614,8 @@ export interface components {
             toServiceId?: number | null;
             toWalletId?: number | null;
             toBankId?: number | null;
-            txid?: string;
+            /** @description null у вывода в рубли */
+            txid?: string | null;
             comment?: string;
         };
         JournalList: {

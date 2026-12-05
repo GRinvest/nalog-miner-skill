@@ -726,7 +726,14 @@ async function run() {
             const mime = mimeOf(file);
             const name = str(args.flags, "name") ?? basename(file);
             const body = { name, mime, dataUrl: `data:${mime};base64,${buf.toString("base64")}` };
-            out(await client(args.flags).post(target.path, { body, query: target.query, dryRun, idempotencyKey: idem }));
+            const uploaded = (await client(args.flags).post(target.path, {
+                body,
+                query: target.query,
+                dryRun,
+                idempotencyKey: idem,
+            }));
+            // Единый признак успеха у всех мутаций: {"ok": true, id, name, mime, size}.
+            out({ ok: true, ...uploaded });
             return EXIT.ok;
         }
         case "attachments": {

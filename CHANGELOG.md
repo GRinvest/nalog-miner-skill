@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.9.13 — fiat rows carry null rates, attach answers ok
+
+1. **A fiat row returns `rateUsdt`, `rateCbr` and `txid` as `null`** instead of
+   `"0"`/`"0"`/`""` (API 2.4.0). Zeros read as "the rate is zero", so an agent
+   computing a ruble value from `rateCbr` got 0 for a withdrawal — although the
+   rubles are in `rubReceived` and the rate means nothing there. `null` says
+   "not applicable". Mining keeps its real `rateCbr`.
+2. **`nalog attach` answers `{"ok": true, id, name, mime, size}`** — the same
+   success marker every other mutation carries; it used to return the row fields
+   without `ok`.
+3. `get journal` 404 now carries `ERR_NOT_FOUND`, closing the last gap in codes.
+
+
 ## 1.9.12 — 404 on a meter month carries a code, symmetric add responses
 
 1. **`get power` on a missing month returns `code: "ERR_NOT_FOUND"`.** It threw a
