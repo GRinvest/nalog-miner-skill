@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.9.5 — get power, rateCbr documented as accepted-and-ignored
+
+1. **`nalog get power --meter ID --year Y --month M`** — the `get X ID` pattern now
+   works for both resources. Previously it exited 6 with "power has no get-by-id",
+   which broke the habit on the second resource. Missing month → exit 2.
+2. **`rateCbr` is documented as accepted but ignored.** Sending it in an
+   `update` body returned 0 and changed nothing, while the docs said "do not send
+   it" — the behaviour was undocumented. Now stated plainly: the server always
+   writes the official rate, so a value you send is harmless but pointless. It is
+   *not* rejected, so `get → put` round-trips keep working.
+3. **TL;DR carries the common rejections**: mining without `rateUsdt`, fiat
+   without `rubReceived`, power without all four readings, and unknown query
+   params — the four that actually stop an agent before the network.
+
+
 ## 1.9.4 — update is a full replacement, dry-run previews delete, TL;DR
 
 1. **`update journal` is not a patch, and now says so.** A partial body

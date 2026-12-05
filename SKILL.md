@@ -27,6 +27,15 @@ nalog attach --meter 1 --year 2026 --month 12 --file display.png
 `--dry-run` on any write shows the exact request without the network. Read
 numbered fields with `nalog schema journal|power|tariff`.
 
+**One row at a time**: `nalog get journal 42` reads a deal by id;
+`nalog get power --meter 1 --year 2026 --month 12` reads one meter month.
+
+**Most common rejections (exit 6, before the network):**
+- `mining` without `rateUsdt` — the coin price in USDT on the date is required;
+- `fiat` without `rubReceived` — the rubles actually received;
+- `power` without all four readings — an all-empty body would delete the month;
+- any query param the endpoint does not accept (`/wallets` takes only `limit`, `offset`).
+
 ## 1. Install (once)
 
 Do not install from git through npm: npm 11 exits 0 and prints "added 1 package", but
@@ -110,7 +119,7 @@ Verified by live API calls, not from docs:
 2. **Dates** — `YYYY-MM-DD`.
 3. **Only two operation types exist: `mining` and `fiat`.** Swap and transfer were removed: they create no taxable base and only confuse the books. Wallet balances are not tracked — a withdrawal is not tied to the amount on the wallet, and "not enough asset" is not a thing any more.
 4. **`txid` is required for `mining`** — the payout txid, it goes into the tax report. There is no `transfer` and no `swap` any more.
-5. **Mining**: `rateUsdt` (coin price in USDT on the date) is required. **Do not send `rateCbr`** — the server fills the official CBR USD/RUB rate for `opDate` itself. `nalog cbr-rate YYYY-MM-DD` only previews the rate. Do not call cbr.ru and do not invent a rate.
+5. **Mining**: `rateUsdt` (coin price in USDT on the date) is **required** — a body without it is rejected locally with exit 6. `rateCbr` is **accepted but ignored**: the server always writes the official CBR USD/RUB rate for `opDate`, so a value you send changes nothing and nothing breaks. Do not compute a rate and do not call cbr.ru; `nalog cbr-rate YYYY-MM-DD` only previews it. Sending `rateCbr` is harmless (that keeps `get → put` working), relying on it is not.
 6. **Fiat withdrawal** (`type: "fiat"`): `rubReceived` is the amount **actually received** in rubles (from the bank statement) — required. `fromServiceId` is where it came from, `toBankId` from `nalog list banks`. **The CBR rate is not needed here** and `rateUsdt` is optional: the rubles are already known, so nothing is converted.
 7. **A closed period cannot be changed**: `nalog periods` → `boundary` (`year*100+month`). The server rejects rows in that period and earlier. Only the human opens a period in the cabinet.
 8. **Delete only when the human explicitly asks.** The CLI requires `--yes`. Deleting a row is no longer blocked by other entries. `nalog delete power --meter ID --year Y --month M --yes` clears a meter month (an alias for the empty readings body).

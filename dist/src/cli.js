@@ -444,8 +444,27 @@ async function run() {
             if (!name)
                 throw new UsageError(`name a resource: ${resourceNames().join(", ")}`);
             const r = assertMethod(name, "GET");
+            if (name === "power") {
+                // У показаний нет id: месяц адресуется ключом meterId+year+month.
+                const meterId = Number(str(args.flags, "meter") ?? args.positional[2]);
+                const year = Number(str(args.flags, "year"));
+                const month = Number(str(args.flags, "month"));
+                if (!Number.isInteger(meterId) || meterId < 1)
+                    throw new UsageError("get power requires --meter ID");
+                if (!Number.isInteger(year) || year < 2000 || year > 2100)
+                    throw new UsageError("get power requires --year YYYY");
+                if (!Number.isInteger(month) || month < 1 || month > 12)
+                    throw new UsageError("get power requires --month 1-12");
+                const list = (await client(args.flags).get("/power", { query: { year, meterId } }));
+                const row = (list.items ?? []).find((item) => Number(item.month) === month);
+                if (!row) {
+                    throw new ApiError(404, `no readings for meter ${meterId}, ${year}-${String(month).padStart(2, "0")}`, EXIT.data);
+                }
+                out(args.flags.has("with-names") ? await withNames("power", { items: [row] }, args.flags) : row);
+                return EXIT.ok;
+            }
             if (!r.id)
-                throw new UsageError(`resource "${name}" has no get-by-id — use nalog list ${name}`);
+                throw new UsageError(`resource "${name}" has no get-by-id — use nalog get power --meter M --year Y --month M or nalog list ${name}`);
             const id = parseId(args.positional[2]);
             const body = await client(args.flags).get(`${r.path}/${id}`);
             // Количества приходят с 12 знаками («1.234000000000»). Это шум в глазах
