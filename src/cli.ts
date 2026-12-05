@@ -529,7 +529,11 @@ async function run(): Promise<number> {
         if (!row) {
           throw new ApiError(404, `no readings for meter ${meterId}, ${year}-${String(month).padStart(2, "0")}`, EXIT.data);
         }
-        out(args.flags.has("with-names") ? await withNames("power", { items: [row] }, args.flags) : row);
+        // withNames отдаёт список; для get нужна сама строка месяца, не обёртка.
+        const named = args.flags.has("with-names")
+          ? ((await withNames("power", { items: [row] }, args.flags)) as { items?: Array<Record<string, unknown>> }).items?.[0]
+          : undefined;
+        out(named ?? row);
         return EXIT.ok;
       }
       if (!r.id) throw new UsageError(`resource "${name}" has no get-by-id — use nalog get power --meter M --year Y --month M or nalog list ${name}`);
