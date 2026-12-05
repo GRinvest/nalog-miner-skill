@@ -311,7 +311,8 @@ Other:
   nalog schema journal                # field / type / required by operation type
   nalog schema power                  # meter readings: strings, files optional (kept when omitted)
   nalog schema tariff                 # grid: validFrom + steps[{toKwh|null, price}], fromKwh is computed
-  nalog keys [--check] | nalog skill check --dir PATH | nalog skill install --workspace PATH | version | help
+  nalog keys [--check] | nalog skill check --dir PATH | nalog skill update --dir PATH
+  nalog skill install --workspace PATH | version | help
 
 Flags: --json --file --query k=v --limit --offset --idem KEY --dry-run --base-url URL --yes
 Exit codes: 0 success · 2 data/rule · 3 key · 4 rate limit · 5 outcome unknown (nalog retry) · 6 usage error
@@ -606,7 +607,12 @@ async function run() {
                 if (!args.flags.has("yes") && !dryRun) {
                     throw new UsageError("delete requires --yes: delete only when the human explicitly asks");
                 }
-                out(await client(args.flags).post("/power", { body: { meterId, year, month }, dryRun, idempotencyKey: idem }));
+                // Сначала смотрим, есть ли месяц: сервер на пустое тело всегда отвечает
+                // ok: true, и агент не понимает, удалил он что-то или промахнулся.
+                const existing = (await client(args.flags).get("/power", { query: { year, meterId } }));
+                const existed = (existing.items ?? []).some((row) => Number(row.month) === month);
+                const result = await client(args.flags).post("/power", { body: { meterId, year, month }, dryRun, idempotencyKey: idem });
+                out({ ...result, deleted: existed });
                 return EXIT.ok;
             }
             const name = rawName;
@@ -719,7 +725,9 @@ async function run() {
                 return await runSkillCheck(args);
             if (sub === "install")
                 return await runSkillInstall(args);
-            throw new UsageError("use: nalog skill check --dir PATH | nalog skill install --workspace PATH");
+            if (sub === "update")
+                return await runSkillUpdate(args);
+            throw new UsageError("use: nalog skill check --dir PATH | nalog skill update --dir PATH | nalog skill install --workspace PATH");
         }
         case "schema":
             return await runSchema(args);
@@ -771,7 +779,17 @@ async function runSkillCheck(args) {
             problems.push(`server openapi.json unreachable: ${e instanceof Error ? e.message : String(e)}`);
         }
     }
-    out({ ok: problems.length === 0, dir, skillApi, cliApi, serverApi, problems });
+    out({
+        ok: problems.length === 0,
+        dir,
+        skillApi,
+        cliApi,
+        serverApi,
+        problems,
+        // Доки в рабочей копии отстают после каждого обновления пакета — сразу
+        // говорим, чем это лечится, вместо ручного копирования файлов.
+        ...(problems.length ? { next: [`nalog skill update --dir ${dir}`] } : {}),
+    });
     return problems.length === 0 ? EXIT.ok : EXIT.data;
 }
 const JOURNAL_FIELDS = [
@@ -844,6 +862,35 @@ function coercePowerNumbers(name, body) {
             next[key] = String(next[key]);
     }
     return next;
+}
+/**
+ * Обновляет доки навыка в рабочей копии из установленного пакета.
+ * `install` кладёт дерево в <workspace>/skills/…, а `update` освежает уже
+ * лежащую копию: после каждого релиза SKILL.md/CHANGELOG иначе отстают.
+ */
+async function runSkillUpdate(args) {
+    const dir = str(args.flags, "dir") ?? process.cwd();
+    if (!existsSync(dir))
+        throw new UsageError(`directory not found: ${dir}`);
+    if (!existsSync(join(dir, "SKILL.md"))) {
+        throw new UsageError(`no SKILL.md in ${dir} — use nalog skill install --workspace <workspace>`);
+    }
+    const root = fileURLToPath(new URL("../../", import.meta.url));
+    const copied = [];
+    for (const item of ["SKILL.md", "integrations", "api", "install", "README.md", "CHANGELOG.md"]) {
+        const src = join(root, item);
+        if (!existsSync(src))
+            continue;
+        cpSync(src, join(dir, item), { recursive: true });
+        copied.push(item);
+    }
+    out({
+        ok: true,
+        dir,
+        copied,
+        next: [`nalog skill check --dir ${dir}`],
+    });
+    return EXIT.ok;
 }
 async function runSkillInstall(args) {
     const ws = str(args.flags, "workspace");

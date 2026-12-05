@@ -150,9 +150,16 @@ export function assertPowerRules(body, opts) {
         }
         return;
     }
-    const missing = ["readDate", "meterStart", "meterEnd", "miningKwh"].filter((k) => !read(k));
+    const fields = ["readDate", "meterStart", "meterEnd", "miningKwh"];
+    const missing = fields.filter((k) => !read(k));
+    if (missing.length === fields.length) {
+        // Именно пустое тело сервер трактует как «удали месяц» — об этом и говорим.
+        throw new UsageError("an all-empty body would DELETE the month. To clear it on purpose pass --empty --yes, otherwise send all four readings");
+    }
     if (missing.length) {
-        throw new UsageError(`power needs ${missing.join(", ")} — an all-empty body would DELETE the month. To clear it on purpose pass --empty --yes`);
+        // Частичное тело — обычная забывчивость, а не угроза удаления.
+        const list = missing.map((k) => (k === "readDate" ? "readDate (YYYY-MM-DD)" : k)).join(", ");
+        throw new UsageError(`missing required field: ${list}. All four readings are needed: readDate, meterStart, meterEnd, miningKwh`);
     }
     realDate(read("readDate"), "readDate");
     const num = (k) => {

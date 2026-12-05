@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.9.6 — a partial power body is not a delete, deleted flag, skill update
+
+1. **`add power` no longer cries "would DELETE the month" for a partial body.**
+   The scary text is now reserved for a truly empty body (`{meterId,year,month}`);
+   a body with three readings and a missing `readDate` answers plainly:
+   `missing required field: readDate (YYYY-MM-DD)`. Previously every missing
+   reading produced the delete warning, and an agent read it as "I almost wiped
+   the month".
+2. **`delete power` reports whether anything was deleted.** The server answers
+   `ok: true` for a month that never existed, which is indistinguishable from a
+   real delete. The CLI now checks first and returns `{"ok":true,"deleted":false}`
+   when the month was empty.
+3. **`nalog skill update --dir PATH`** refreshes the docs in a working copy from
+   the installed package (SKILL.md, integrations, api, install, README,
+   CHANGELOG). `skill check` now prints `next: ["nalog skill update --dir …"]`
+   when it finds problems, instead of leaving the manual copy as the only fix.
+
+
 ## 1.9.5 — get power, rateCbr documented as accepted-and-ignored
 
 1. **`nalog get power --meter ID --year Y --month M`** — the `get X ID` pattern now

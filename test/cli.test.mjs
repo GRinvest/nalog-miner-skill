@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, statSync } from "node:fs";
+import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -327,4 +327,39 @@ test("--with-names is a flag, not a query param", () => {
   // без ключа сеть не отвечает — но ошибка не «unknown query param»
   assert.equal(r.status, 3);
   assert.ok(!/unknown query param/.test(r.stderr));
+});
+
+test("partial power body reports the missing field, not a delete warning", () => {
+  const r = run(
+    ["add", "power", "--json", '{"meterId":1,"year":2026,"month":11,"meterStart":"1000","meterEnd":"1500","miningKwh":"480"}', "--dry-run"],
+    { env: { NALOG_API_KEY: "***" } },
+  );
+  assert.equal(r.status, 6);
+  assert.match(r.stderr, /missing required field: readDate \(YYYY-MM-DD\)/);
+  assert.ok(!/DELETE the month/.test(r.stderr));
+});
+
+test("all-empty power body keeps the delete warning", () => {
+  const r = run(["add", "power", "--json", '{"meterId":1,"year":2026,"month":11}', "--dry-run"], {
+    env: { NALOG_API_KEY: "***" },
+  });
+  assert.equal(r.status, 6);
+  assert.match(r.stderr, /DELETE the month/);
+  assert.match(r.stderr, /--empty --yes/);
+});
+
+test("skill update refreshes docs in a copy", () => {
+  const dir = mkdtempSync(join(tmpdir(), "nalog-skill-upd-"));
+  const inst = run(["skill", "install", "--workspace", dir]);
+  assert.equal(inst.status, 0, inst.stderr);
+  const dest = JSON.parse(inst.stdout).dest;
+  writeFileSync(join(dest, "SKILL.md"), "---\napi_version: \"0.0.1\"\n---\nstale\n");
+  const chk = run(["skill", "check", "--dir", dest]);
+  assert.equal(chk.status, 2);
+  const chkBody = JSON.parse(chk.stdout);
+  assert.deepEqual(chkBody.next, [`nalog skill update --dir ${dest}`]);
+  const upd = run(["skill", "update", "--dir", dest]);
+  assert.equal(upd.status, 0, upd.stderr);
+  const after = run(["skill", "check", "--dir", dest]);
+  assert.equal(after.status, 0, after.stdout);
 });
