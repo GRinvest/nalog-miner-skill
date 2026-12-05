@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.9.11 — attach takes a positional id, --preview says it needs a real write
+
+1. **`nalog attach journal 210 --file x.png`** works. Every other resource command
+   takes the id positionally (`get journal 210`, `delete journal 210`), but `attach`
+   only accepted `--journal 210`, so the learned pattern broke on attachments with a
+   bare "need --journal ID". The positional form is now a synonym, for `attach` and
+   `attachments`. Unknown positionals are rejected explicitly:
+   `unexpected positional args: foo 210 — attach takes --journal ID …`.
+2. **`--preview` together with `--dry-run` says what it can and cannot do.** The
+   preview reads the saved row back, so it needs a real write; in a dry run there is
+   no row and no server-filled `rateCbr`. Instead of silently returning the request
+   envelope, the answer carries `previewNote` explaining exactly that.
+
+
 ## 1.9.10 — attachment-delete says deleted:false, add journal --preview
 
 1. **`attachment-delete` on a missing attachment** answers `{ok: true, deleted: false}`

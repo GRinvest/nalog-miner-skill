@@ -433,3 +433,31 @@ test("deletes report a deleted flag", () => {
   assert.equal(a.status, 0, a.stderr);
   assert.equal(JSON.parse(a.stdout).deleted, true);
 });
+
+test("attach accepts the positional form used by other resource commands", () => {
+  const file = join(mkdtempSync(join(tmpdir(), "nalog-att-")), "x.png");
+  writeFileSync(file, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  const r = run(["attach", "journal", "210", "--file", file, "--dry-run"], { env: { NALOG_API_KEY: "***" } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(JSON.parse(r.stdout).url, /\/journal\/210\/attachments$/);
+});
+
+test("attach rejects unknown positional args with a clear message", () => {
+  const file = join(mkdtempSync(join(tmpdir(), "nalog-att2-")), "x.png");
+  writeFileSync(file, Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+  const r = run(["attach", "foo", "210", "--file", file, "--dry-run"], { env: { NALOG_API_KEY: "***" } });
+  assert.equal(r.status, 6);
+  assert.match(r.stderr, /unexpected positional args: foo 210/);
+});
+
+test("--preview with --dry-run explains it cannot show server fields", () => {
+  const r = run(
+    ["add", "journal", "--json", '{"opDate":"2026-12-05","type":"fiat","assetId":2,"quantity":"1","rubReceived":"80","fromServiceId":13,"toBankId":1}', "--preview", "--dry-run"],
+    { env: { NALOG_API_KEY: "***" } },
+  );
+  assert.equal(r.status, 0, r.stderr);
+  const body = JSON.parse(r.stdout);
+  assert.equal(body.dryRun, true);
+  assert.match(body.previewNote, /needs a real write/);
+  assert.ok(!body.row);
+});

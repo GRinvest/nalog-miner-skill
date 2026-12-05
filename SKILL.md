@@ -80,7 +80,14 @@ In a workspace harness (OpenClaw and similar), `nalog skill install --workspace 
 copies this tree into `<path>/skills/nalog-miner-skill` and prints the check commands.
 
 `nalog add journal --preview` returns the saved row in `row` (server-filled `rateCbr`
-and computed amounts), so no follow-up `get` is needed. `nalog skill update --dir <path>` refreshes an existing copy in place — `SKILL.md`,
+and computed amounts), so no follow-up `get` is needed. It reads the row back, so it
+**needs a real write**; with `--dry-run` you get only the request envelope plus a
+`previewNote` saying so.
+
+`attach` takes the same positional id as the other resource commands —
+`nalog attach journal 210 --file receipt.pdf` and
+`nalog attach meter 3 --year 2026 --month 12 --file display.png` — as well as the
+`--journal` / `--meter` flags. `nalog skill update --dir <path>` refreshes an existing copy in place — `SKILL.md`,
 `api/`, `integrations/`, `install/`, `README.md`, `CHANGELOG.md` — and reports
 `changed` / `unchanged` file lists. Run it after a package upgrade instead of copying
 files by hand; `skill check` prints it in `next` whenever it finds drift.

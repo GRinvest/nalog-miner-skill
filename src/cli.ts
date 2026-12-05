@@ -299,17 +299,50 @@ function mimeOf(path: string): string {
 }
 
 /** Attachment target: a journal row (the server allows fiat only) or a meter reading. */
-function attachmentTarget(flags: Flags): { path: string; query?: Record<string, string> } {
+/**
+ * Цель вложения. Остальные ресурсные команды берут id позиционно
+ * (`nalog get journal 210`), поэтому `attach` принимает и флаги, и ту же
+ * позиционную форму; лишние аргументы — явная ошибка, а не тишина.
+ */
+function attachmentTarget(
+  flags: Flags,
+  positional: string[] = [],
+): { path: string; query?: Record<string, string> } {
   const journal = str(flags, "journal");
   const meter = str(flags, "meter");
+  const extra = positional.slice(1).join(" ");
+  const unexpected = (): never => {
+    throw new UsageError(
+      `unexpected positional args: ${extra} — attach takes --journal ID / --meter ID --year Y --month M, or the positional form: attach journal ID / attach meter ID --year Y --month M`,
+    );
+  };
   if (journal !== undefined && meter !== undefined) throw new UsageError("choose one: --journal ID or --meter ID");
-  if (journal !== undefined) return { path: `/journal/${parseId(journal)}/attachments` };
+  if (journal !== undefined) {
+    if (extra) unexpected();
+    return { path: `/journal/${parseId(journal)}/attachments` };
+  }
   if (meter !== undefined) {
+    if (extra) unexpected();
     const year = str(flags, "year");
     const month = str(flags, "month");
     if (year === undefined || month === undefined) throw new UsageError("--meter requires --year and --month");
     return { path: `/meters/${parseId(meter)}/attachments`, query: { year, month } };
   }
+  // Позиционная форма — синоним флагов, чтобы паттерн «команда ресурс ID» работал.
+  const kind = positional[1];
+  const id = positional[2];
+  if (kind === "journal" && id !== undefined) {
+    if (positional.length > 3) unexpected();
+    return { path: `/journal/${parseId(id)}/attachments` };
+  }
+  if (kind === "meter" && id !== undefined) {
+    if (positional.length > 3) unexpected();
+    const year = str(flags, "year");
+    const month = str(flags, "month");
+    if (year === undefined || month === undefined) throw new UsageError("--meter requires --year and --month");
+    return { path: `/meters/${parseId(id)}/attachments`, query: { year, month } };
+  }
+  if (extra) unexpected();
   throw new UsageError("need --journal ID or --meter ID --year Y --month M");
 }
 
@@ -601,6 +634,17 @@ async function run(): Promise<number> {
         out({ ...result, row: trimJournalNumbers(saved) });
         return EXIT.ok;
       }
+      // --preview требует реальной записи: серверные поля (rateCbr, суммы)
+      // появляются только после неё. С --dry-run честно говорим, что видим
+      // лишь конверт запроса, а не «что запишется».
+      if (args.flags.has("preview") && name === "journal" && dryRun) {
+        out({
+          ...result,
+          previewNote:
+            "--preview returns the stored row and needs a real write; with --dry-run you get only the request envelope (no server-filled rateCbr or sums)",
+        });
+        return EXIT.ok;
+      }
       out(preview ? { ...result, preview } : result);
       if (name === "power" && !dryRun) await warnOnMismatch(args.flags, body, preview);
       return EXIT.ok;
@@ -734,7 +778,7 @@ async function run(): Promise<number> {
     case "attach": {
       const file = str(args.flags, "file");
       if (!file) throw new UsageError("need --file path to a PDF/photo");
-      const target = attachmentTarget(args.flags);
+      const target = attachmentTarget(args.flags, args.positional);
       let buf: Buffer;
       try {
         buf = readFileSync(file);
@@ -751,7 +795,7 @@ async function run(): Promise<number> {
     }
 
     case "attachments": {
-      const target = attachmentTarget(args.flags);
+      const target = attachmentTarget(args.flags, args.positional);
       out(await client(args.flags).get(target.path, { query: target.query }));
       return EXIT.ok;
     }
