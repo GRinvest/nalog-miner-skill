@@ -268,7 +268,7 @@ Read:
   nalog get journal 42
 
 Write (Idempotency-Key is generated automatically):
-  nalog add journal --json '{"opDate":"2026-12-01","type":"mining",...}'
+  nalog add journal --json '{"opDate":"2026-12-01","type":"mining",...}' [--preview]'
   echo '{"ticker":"PEARL","fullName":"Pearl","network":"Mainnet"}' | nalog add assets
   nalog update journal 42 --file draft.json
   nalog update power --json '{"meterId":1,"year":2026,"month":12,"readDate":"2026-12-31","meterStart":"1000","meterEnd":"1500","miningKwh":"480"}'
@@ -523,7 +523,14 @@ async function run() {
                 assertPowerRules(body, { empty });
             }
             const preview = name === "power" ? powerPreview(body) : null;
-            const result = await client(args.flags).post(r.path, { body, dryRun, idempotencyKey: idem });
+            const result = (await client(args.flags).post(r.path, { body, dryRun, idempotencyKey: idem }));
+            // --preview: вернуть строку как её сохранил сервер (rateCbr, rubReceived,
+            // вычисленные суммы) — иначе после add journal агент делает get вслепую.
+            if (args.flags.has("preview") && name === "journal" && !dryRun && typeof result.id === "number") {
+                const saved = await client(args.flags).get(`${r.path}/${result.id}`);
+                out({ ...result, row: trimJournalNumbers(saved) });
+                return EXIT.ok;
+            }
             out(preview ? { ...result, preview } : result);
             if (name === "power" && !dryRun)
                 await warnOnMismatch(args.flags, body, preview);
@@ -699,8 +706,19 @@ async function run() {
             if (!args.flags.has("yes")) {
                 throw new UsageError("delete requires --yes: delete only when the human explicitly asks");
             }
-            const att = await client(args.flags).del(`/attachments/${id}`, { dryRun, idempotencyKey: idem });
-            out({ ...att, deleted: true });
+            try {
+                const att = await client(args.flags).del(`/attachments/${id}`, { dryRun, idempotencyKey: idem });
+                out({ ...att, deleted: true });
+            }
+            catch (e) {
+                // Как и у journal: отсутствующее вложение — не ошибка, а deleted:false.
+                if (e instanceof ApiError && e.status === 404) {
+                    out({ ok: true, deleted: false });
+                }
+                else {
+                    throw e;
+                }
+            }
             return EXIT.ok;
         }
         case "pending": {

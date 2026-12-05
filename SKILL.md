@@ -79,7 +79,8 @@ local dry-run checks.
 In a workspace harness (OpenClaw and similar), `nalog skill install --workspace <path>`
 copies this tree into `<path>/skills/nalog-miner-skill` and prints the check commands.
 
-`nalog skill update --dir <path>` refreshes an existing copy in place — `SKILL.md`,
+`nalog add journal --preview` returns the saved row in `row` (server-filled `rateCbr`
+and computed amounts), so no follow-up `get` is needed. `nalog skill update --dir <path>` refreshes an existing copy in place — `SKILL.md`,
 `api/`, `integrations/`, `install/`, `README.md`, `CHANGELOG.md` — and reports
 `changed` / `unchanged` file lists. Run it after a package upgrade instead of copying
 files by hand; `skill check` prints it in `next` whenever it finds drift.

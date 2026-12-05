@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.9.10 — attachment-delete says deleted:false, add journal --preview
+
+1. **`attachment-delete` on a missing attachment** answers `{ok: true, deleted: false}`
+   instead of `ERR_NOT_FOUND` / 404 / exit 2. `delete journal` and `delete power`
+   already behaved that way, so an agent following the "delete → check `deleted`"
+   pattern no longer needs a second error path.
+2. **`nalog add journal --preview`** returns the saved row as the server stored it
+   (`row: {…}`, including the server-filled `rateCbr` and computed amounts) instead
+   of just `{"id": N}`. `add power` already returned a preview; journal did not, so
+   the agent had to `get` blindly to see what it had written.
+
+
 ## 1.9.9 — 400 is a usage error, glued --query rejected, deleted everywhere
 
 1. **Server 400 now exits 6.** `nalog list power --query year=abc` used to come back
