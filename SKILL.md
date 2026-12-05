@@ -3,7 +3,7 @@ name: nalog-miner-skill
 description: >-
   Mining accounting in Crypto Accounting (https://nalogminer.ru): mining payouts
   and fiat withdrawals, electricity meter readings. Use when the human says they
-  mined, withdrew to rubles, or wants meter readings recorded. Exchange and service integrations live in integrations/ (section 8).
+  mined, withdrew to rubles, or wants meter readings recorded. Exchange and service integrations live in integrations/ (section 9).
 api_version: "2.4.0"
 repository: https://github.com/GRinvest/nalog-miner-skill
 ---
@@ -146,7 +146,115 @@ Verified by live API calls, not from docs:
 9. **`update` replaces the whole row, it is not a patch.** To fix one field, run `nalog get journal ID` first and resend every field. A partial body is rejected with a message that says exactly this.
 10. **Tax reports and settings** are done by the human in the cabinet — the agent does not touch them.
 
-## 5. Scenarios
+## 5. Data entry pipeline (end to end)
+
+Principle: **every crypto figure comes only from exchange APIs and the blockchain.**
+Its directories (assets, pools, services, wallets, banks, meters, tariff grids) and the
+rules already accepted in it come only from the accounting itself — memory of previous
+sessions is not a source. Anything the accounting does not know is a question to the
+human. Every assumption goes into the report.
+
+One exception, state it plainly: **electricity readings and tariff grids do not come from
+an exchange.** The readings sit on the physical meter, the grid is on the energy
+supplier's site. Ask the human; never invent a number or a rate.
+
+### Step 0 — read the current state (always, before any question)
+
+```bash
+nalog doctor                          # keys, API version, subscription, closed-period boundary
+nalog periods                         # closed periods
+nalog list assets                     # id + ticker
+nalog list pools
+nalog list services                   # exchanges, wallets
+nalog list wallets                    # id + address + asset + service
+nalog list banks
+nalog list meters                     # meter id + name + number
+nalog tariffs                         # grid in force (also caches it for --dry-run)
+nalog list power --query year=<current>
+nalog list journal --query year=<current> --limit 200   # the main source of rules
+```
+
+Derive the already accepted links from the journal **by actual fields**, not by memory:
+`assetId → fromPoolId` (asset → pool), `assetId → toServiceId` (where the deposit goes),
+`assetId/service → toWalletId`, `fromServiceId → toBankId`, plus the last `opDate` per
+asset and the typical comments. Those links are the "profile": it is not stored anywhere
+separately and is never invented.
+
+A closed period cannot be written to. That is known right after step 0, not after the
+human has dictated everything.
+
+### Step 1 — parse the request
+
+- **Period**: if named, use it; "today" means from 00:00 to now in the human's timezone;
+  if not named, from (last journal date + 1) to today.
+- **Type**: mining / fiat / both. If the history has both flows, both by default.
+- **Sources**: take them from the history and check each one for movement in the period.
+  Verify, do not assume.
+
+### Step 2 — what is missing
+
+Compare what the exchanges and the blockchain returned against the directories and the
+history from step 0. Find exactly the deficit:
+
+- an asset missing from `nalog list assets`;
+- a service, wallet or bank missing from the directories;
+- an asset with no asset→pool or asset→service link in the history;
+- a gateway service with no rule for converting to rubles;
+- an electricity grid missing for that month;
+- meter readings missing for a month that has mining;
+- a row that would fall into a closed period.
+
+Everything else — take from the accounting silently.
+
+### Step 3 — questions
+
+Only the deficit from step 2. One screen, at most five items, each with a ready answer in
+brackets so the human can simply reply "yes".
+
+Ask:
+- a new asset / wallet / exchange / pool — what it is and where it belongs;
+- no history for an asset — which pool and which service/wallet to write to;
+- a deposit exists but no sale — which rate to use (suggest: exchange daily close minus fee);
+- "deposit ≠ expected row" — skip it or is it intended;
+- whether to include dust (no by default);
+- if an entity is missing and the CLI cannot create it — say so and ask the human to add
+  it; never substitute someone else's id.
+
+Never ask: amount, date, fee, txid, or the CBR rate. The CBR rate is server-filled and the
+rest comes from the exchange API. Never re-ask what is already in the directories and the
+history. **No deficit → zero questions, straight to the data.**
+
+### Step 4 — collect the facts
+
+Per source separately:
+- **Exchange**: deposits, trades, withdrawals, fees.
+- **Blockchain**: incoming transfers to the gateway wallet.
+- **Journal**: rows that already exist for the period (for step 6).
+
+Electricity: readings from the meter, tariff grid from the supplier — human input only.
+
+### Step 5 — write
+
+- **Mining**: `quantity` from the deposit, `rateUsdt` = price to USDT on the date, `txid`,
+  pool, destination service and wallet. **Never send `rateCbr`** — the server writes the
+  official rate itself.
+- **Fiat**: `quantity`, `rateUsdt` (1 for USDT, optional), `fromServiceId`, `toBankId`,
+  `rubReceived` = the rubles actually received. No CBR rate.
+- **Power**: `readDate`, `meterStart`, `meterEnd`, `miningKwh` — all four.
+- One `add` per fact, with `--preview` to see what the server stored. `--dry-run` first
+  if the body is unusual.
+
+### Step 6 — verify and report
+
+Re-read every written row (`nalog get journal ID`) and compare with the source fact:
+quantity, rubles, txid, date. Fix by `nalog update` with the **whole** row, or delete and
+re-add.
+
+The report to the human states, per entry: what was written, from which source, and any
+assumption made. Skip assumptions means say so. If something could not be written (closed
+period, missing entity), say it plainly instead of silently dropping it.
+
+## 6. Scenarios
 
 ### "Mined 32 PEARL to an exchange"
 
@@ -285,7 +393,7 @@ Limits: 5 files per record, 10 MB each; PDF, PNG, JPEG, WEBP, GIF, MP4, WEBM.
 The server checks content by magic bytes. A closed period rejects attachments
 (exit 2). Delete with `nalog attachment-delete --id 7 --yes`, only when the human asks.
 
-## 6. Commands
+## 7. Commands
 
 ```bash
 nalog doctor | me | balances | periods
@@ -338,7 +446,7 @@ reject a journal body the server would reject for missing fields (exit 6): minin
 `txid`, `rateUsdt`, pool and destination (the CBR rate is filled by the server, do not send it); fiat needs
 `rubReceived` and a bank. Catalog checks still happen only on a real write (exit 2).
 
-## 7. When something does not add up
+## 8. When something does not add up
 
 1. `nalog doctor` — key, contract version, subscription, period boundary.
 2. `nalog pending` — is there an unfinished write; if yes, `nalog retry`.
@@ -347,7 +455,7 @@ reject a journal body the server would reject for missing fields (exit 6): minin
 
 API limit: 120 requests per minute per key.
 
-## 8. Service integrations (exchanges, pools, chains)
+## 9. Service integrations (exchanges, pools, chains)
 
 This skill describes ONLY the accounting app. Integrations are separate services,
 each in `integrations/<service>/` with its own README. Do not add integration

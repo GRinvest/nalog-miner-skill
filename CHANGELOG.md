@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.9.14 — end-to-end data entry pipeline in SKILL.md
+
+A new section 5, «Data entry pipeline (end to end)», spells out how an agent fills the
+books from exchange APIs and the blockchain instead of inventing numbers:
+
+- **Step 0** — always read the current state first: `doctor`, `periods`, every directory,
+  `tariffs`, `power`, and the journal for the year. The profile (asset→pool,
+  asset→service, asset→wallet, gateway→bank) is derived from the journal by actual fields,
+  never from earlier sessions' memory.
+- **Step 1** — parse the request: period, type, sources; verify movement, do not assume.
+- **Step 2** — the exact deficit only: missing asset/service/wallet, no history link, no
+  conversion rule, missing tariff grid, missing readings, closed period.
+- **Step 3** — at most five questions, each with a ready answer; never ask amount, date,
+  fee, txid or the CBR rate; no deficit → no questions.
+- **Step 4** — collect facts per source.
+- **Step 5** — write: mining with `rateUsdt`/`txid` and never `rateCbr`; fiat with
+  `rubReceived`; power with all four readings.
+- **Step 6** — verify each row and report every assumption.
+
+Adapted to the current model, and it states one honest exception: electricity readings and
+tariff grids do not come from an exchange — they come from the meter and the supplier, so
+the human supplies them. Sections 5-8 shifted to 6-9; the front-matter reference updated.
+
+
 ## 1.9.13 — fiat rows carry null rates, attach answers ok
 
 1. **A fiat row returns `rateUsdt`, `rateCbr` and `txid` as `null`** instead of
