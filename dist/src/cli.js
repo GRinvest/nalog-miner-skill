@@ -14,7 +14,7 @@ import { KEY_PREFIX, baseUrl, configDir, ensureConfigDir, keysFilePath, listConf
 import { ASSET_WINDOW_MS, TRADE_WINDOW_MS, assertCategory, assertReadOnly, assertWithdrawType, bybitGet, chunkWindows, fetchAllRows, parseDate, preflightReadOnly, } from "../integrations/bybit/bybit.js";
 import { assertSide, assertWithdrawType as assertSafetradeType, fetchAllPages, safetradeGet, timeRange, } from "../integrations/safetrade/safetrade.js";
 import { ankrCall, assertAddress, extractAnkrKey, getBalance, getTransfers, hexToBigInt, DEFAULT_CHAIN, } from "../integrations/ankr/ankr.js";
-import { apiVersion, assertJournalRules, assertMethod, parseId, resourceNames, validateDraft, } from "./contract.js";
+import { apiVersion, assertJournalRules, assertMethod, parseId, resourceNames, validateDraft, assertPowerRules, } from "./contract.js";
 import { createClient } from "./client.js";
 import { ApiError, EXIT, UnknownOutcomeError, UsageError } from "./errors.js";
 function parseArgs(argv) {
@@ -421,6 +421,13 @@ async function run() {
             const body = validateDraft(name, coercePowerNumbers(name, await readBody(args.flags)));
             if (name === "journal")
                 assertJournalRules(body);
+            if (name === "power") {
+                const empty = args.flags.has("empty");
+                if (empty && !args.flags.has("yes")) {
+                    throw new UsageError("--empty deletes the month readings; add --yes to confirm");
+                }
+                assertPowerRules(body, { empty });
+            }
             const preview = name === "power" ? powerPreview(body) : null;
             const result = await client(args.flags).post(r.path, { body, dryRun, idempotencyKey: idem });
             out(preview ? { ...result, preview } : result);
@@ -454,6 +461,13 @@ async function run() {
             const body = validateDraft(name, coercePowerNumbers(name, await readBody(args.flags)));
             if (name === "journal")
                 assertJournalRules(body);
+            if (name === "power") {
+                const empty = args.flags.has("empty");
+                if (empty && !args.flags.has("yes")) {
+                    throw new UsageError("--empty deletes the month readings; add --yes to confirm");
+                }
+                assertPowerRules(body, { empty });
+            }
             // power is keyed by meterId/year/month, not by id: PUT /power edits the month.
             const target = r.id ? `${r.path}/${parseId(args.positional[2])}` : r.path;
             const preview = name === "power" ? powerPreview(body) : null;
@@ -680,10 +694,8 @@ async function runSchema(args) {
                 { name: "meterEnd", type: "string number", required: "yes; must be >= meterStart" },
                 { name: "miningKwh", type: "string number", required: "yes; must be <= meterEnd - meterStart" },
                 { name: "comment", type: "string", required: "no" },
-                { name: "files", type: "[{name,mime,dataUrl}]", required: "no; omit to keep existing attachments" },
-                { name: "empty", type: "boolean", required: "no; true clears the month" },
             ],
-            hint: "POST creates or overwrites; PUT edits an existing month and keeps attachments when files is omitted",
+            hint: "POST creates or overwrites; PUT edits an existing month. Attachments are not part of this body — use `nalog attach --meter ID --year Y --month M`. Omitting all four readings would DELETE the month: the CLI refuses it unless you pass --empty --yes",
         });
         return EXIT.ok;
     }

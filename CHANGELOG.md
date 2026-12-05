@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.9.2 — power: an empty body can no longer wipe a month
+
+`POST/PUT /power` with all four readings omitted is the server's "clear the month"
+signal. `--dry-run` used to accept `{meterId,year,month}` with exit 0, so an agent
+that forgot `readDate/meterStart/meterEnd/miningKwh` saw a green preview and the
+real write deleted the readings. The CLI now refuses that body (exit 6) unless you
+pass `--empty --yes`, which is the only explicit way to clear a month.
+
+Also checked locally, before any network call: `meterEnd >= meterStart`,
+`0 <= miningKwh <= meterEnd - meterStart`, `readDate` and `opDate` are real
+calendar dates (`2026-13-45` is rejected), and `schema power` no longer advertises
+`files`/`empty`, which the contract never accepted — attachments go through
+`nalog attach` only.
+
+Version history that was missing from this file: **1.9.0** — only mining and fiat
+withdrawal (swap/transfer removed, balances and FIFO gone); **1.9.1** — fiat takes
+the actual `rubReceived`, no CBR rate. Contract went 2.0.0 then 2.1.0.
+
+
 ## 1.8.5 — The agent never sends the CBR rate
 
 For `mining`, `rateCbr` is no longer required and must not be sent: the server

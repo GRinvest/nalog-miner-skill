@@ -64,6 +64,7 @@ import {
   resource,
   resourceNames,
   validateDraft,
+  assertPowerRules,
 } from "./contract.js";
 import { createClient, type Method } from "./client.js";
 import { ApiError, EXIT, UnknownOutcomeError, UsageError } from "./errors.js";
@@ -486,6 +487,13 @@ async function run(): Promise<number> {
       const r = assertMethod(name, "POST");
       const body = validateDraft(name, coercePowerNumbers(name, await readBody(args.flags)));
       if (name === "journal") assertJournalRules(body);
+      if (name === "power") {
+        const empty = args.flags.has("empty");
+        if (empty && !args.flags.has("yes")) {
+          throw new UsageError("--empty deletes the month readings; add --yes to confirm");
+        }
+        assertPowerRules(body, { empty });
+      }
       const preview = name === "power" ? powerPreview(body) : null;
       const result = await client(args.flags).post(r.path, { body, dryRun, idempotencyKey: idem });
       out(preview ? { ...(result as Record<string, unknown>), preview } : result);
@@ -516,6 +524,13 @@ async function run(): Promise<number> {
       const r = assertMethod(name, "PUT");
       const body = validateDraft(name, coercePowerNumbers(name, await readBody(args.flags)));
       if (name === "journal") assertJournalRules(body);
+      if (name === "power") {
+        const empty = args.flags.has("empty");
+        if (empty && !args.flags.has("yes")) {
+          throw new UsageError("--empty deletes the month readings; add --yes to confirm");
+        }
+        assertPowerRules(body, { empty });
+      }
       // power is keyed by meterId/year/month, not by id: PUT /power edits the month.
       const target = r.id ? `${r.path}/${parseId(args.positional[2])}` : r.path;
       const preview = name === "power" ? powerPreview(body) : null;
@@ -752,10 +767,8 @@ async function runSchema(args: Args): Promise<number> {
         { name: "meterEnd", type: "string number", required: "yes; must be >= meterStart" },
         { name: "miningKwh", type: "string number", required: "yes; must be <= meterEnd - meterStart" },
         { name: "comment", type: "string", required: "no" },
-        { name: "files", type: "[{name,mime,dataUrl}]", required: "no; omit to keep existing attachments" },
-        { name: "empty", type: "boolean", required: "no; true clears the month" },
       ],
-      hint: "POST creates or overwrites; PUT edits an existing month and keeps attachments when files is omitted",
+      hint: "POST creates or overwrites; PUT edits an existing month. Attachments are not part of this body — use `nalog attach --meter ID --year Y --month M`. Omitting all four readings would DELETE the month: the CLI refuses it unless you pass --empty --yes",
     });
     return EXIT.ok;
   }

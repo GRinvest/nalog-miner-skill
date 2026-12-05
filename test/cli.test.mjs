@@ -95,12 +95,18 @@ test("--help on a write command prints help instead of requiring a body", () => 
   assert.match(r.stdout, /nalog update power/);
 });
 
-test("schema power lists fields and the attachments-preserved rule", () => {
+test("schema power lists the readings and points attachments at nalog attach", () => {
   const r = run(["schema", "power"]);
   assert.equal(r.status, 0);
   const body = JSON.parse(r.stdout);
-  assert.ok(body.fields.some((f) => f.name === "files" && /keep existing/.test(f.required)));
+  const names = body.fields.map((f) => f.name);
+  assert.ok(names.includes("readDate"));
+  assert.ok(names.includes("miningKwh"));
+  assert.ok(!names.includes("files"));
+  assert.ok(!names.includes("empty"));
   assert.match(body.hint, /PUT/);
+  assert.match(body.hint, /nalog attach/);
+  assert.match(body.hint, /--empty/);
 });
 
 test("schema tariff lists the grid fields and says fromKwh is computed", () => {
@@ -223,4 +229,63 @@ test("empty pending means retry sends nothing", () => {
   const r = run(["retry"], { env: { NALOG_API_KEY: "cb_live_test" } });
   assert.equal(r.status, 0);
   assert.equal(JSON.parse(r.stdout).pending, null);
+});
+
+test("power dry-run refuses an all-empty body that would delete the month", () => {
+  const r = run(["add", "power", "--json", '{"meterId":1,"year":2026,"month":11}', "--dry-run"], {
+    env: { NALOG_API_KEY: "cb_live_test" },
+  });
+  assert.equal(r.status, 6);
+  assert.match(r.stderr, /DELETE the month/);
+  assert.match(r.stderr, /--empty --yes/);
+});
+
+test("power dry-run checks the numeric rules", () => {
+  const bad = run(
+    ["add", "power", "--json", '{"meterId":1,"year":2026,"month":11,"readDate":"2026-11-30","meterStart":"1000","meterEnd":"500","miningKwh":"400"}', "--dry-run"],
+    { env: { NALOG_API_KEY: "cb_live_test" } },
+  );
+  assert.equal(bad.status, 6);
+  assert.match(bad.stderr, /meterEnd must be >= meterStart/);
+
+  const over = run(
+    ["add", "power", "--json", '{"meterId":1,"year":2026,"month":11,"readDate":"2026-11-30","meterStart":"1000","meterEnd":"1500","miningKwh":"900"}', "--dry-run"],
+    { env: { NALOG_API_KEY: "cb_live_test" } },
+  );
+  assert.equal(over.status, 6);
+  assert.match(over.stderr, /miningKwh must be <= meterEnd - meterStart/);
+});
+
+test("power --empty requires --yes and refuses readings", () => {
+  const noYes = run(["add", "power", "--json", '{"meterId":1,"year":2026,"month":11}', "--empty", "--dry-run"], {
+    env: { NALOG_API_KEY: "cb_live_test" },
+  });
+  assert.equal(noYes.status, 6);
+  assert.match(noYes.stderr, /--empty deletes the month readings/);
+
+  const withReadings = run(
+    ["add", "power", "--json", '{"meterId":1,"year":2026,"month":11,"readDate":"2026-11-30","meterStart":"1","meterEnd":"2","miningKwh":"1"}', "--empty", "--yes", "--dry-run"],
+    { env: { NALOG_API_KEY: "cb_live_test" } },
+  );
+  assert.equal(withReadings.status, 6);
+  assert.match(withReadings.stderr, /do not send readDate/);
+});
+
+test("journal dry-run rejects an impossible calendar date", () => {
+  const r = run(
+    ["add", "journal", "--json", '{"opDate":"2026-13-45","type":"mining","assetId":1,"quantity":"1","rateUsdt":"1","txid":"t","fromPoolId":1,"toServiceId":1,"toWalletId":1}', "--dry-run"],
+    { env: { NALOG_API_KEY: "cb_live_test" } },
+  );
+  assert.equal(r.status, 6);
+  assert.match(r.stderr, /is not a real date/);
+});
+
+test("schema power no longer advertises files or empty", () => {
+  const r = run(["schema", "power"]);
+  assert.equal(r.status, 0, r.stderr);
+  const body = JSON.parse(r.stdout);
+  const names = body.fields.map((f) => f.name ?? f.field);
+  assert.ok(!names.includes("files"));
+  assert.ok(!names.includes("empty"));
+  assert.match(body.hint, /nalog attach/);
 });

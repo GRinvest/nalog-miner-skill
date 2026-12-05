@@ -155,11 +155,17 @@ nalog add power --json '{
 An empty `items` list from `nalog list power` is normal: no readings yet, not a
 failed integration.
 
-To fix a month, use `nalog update power` with the same key fields: PUT edits the
-existing month instead of creating one. Existing attachments are kept unless the
-body carries a `files` array, so an edit without `files` never drops the display
-photo. Numbers are accepted for `meterStart`/`meterEnd`/`miningKwh` and are sent
+All four readings — `readDate`, `meterStart`, `meterEnd`, `miningKwh` — are
+required. **An all-empty body DELETES the month**, so the CLI refuses one unless
+you pass `--empty --yes`; that is the only way to clear a month on purpose.
+`meterEnd` must be `>= meterStart` and `miningKwh <= meterEnd - meterStart`
+(checked locally, exit 6). Numbers are accepted for the three readings and sent
 as strings (`nalog schema power` shows the field table).
+
+To fix a month, use `nalog update power` with the same key fields: PUT edits the
+existing month instead of creating one. Attachments are not part of this body —
+they are added and removed only with `nalog attach --meter …` /
+`nalog attachment-delete`, so editing readings never touches the display photo.
 
 ### "Set the electricity tariff grid"
 
@@ -254,7 +260,8 @@ nalog keys [--check] | nalog skill check [--dir PATH] | version | help
 ```
 
 Flags: `--json` `--file` `--query k=v` `--limit` `--offset` `--idem KEY` `--dry-run` `--base-url URL` `--yes`
-`--from` (tariff commands) `--date` (tariffs) `--direction/--blocks` (ankr) `--category/--coin/--withdraw-type` (bybit).
+`--from` (tariff commands) `--date` (tariffs) `--direction/--blocks` (ankr) `--category/--coin/--withdraw-type` (bybit)
+`--empty` (power: clear a month; requires `--yes`).
 Attachments: `--journal ID` `--meter ID` `--year Y` `--month M` `--out PATH` `--name NAME`.
 
 `Idempotency-Key` is generated automatically for every write. Pass `--idem` only

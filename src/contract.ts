@@ -94,10 +94,7 @@ function needId(value: unknown, field: string): void {
  */
 export function assertJournalRules(body: Record<string, unknown>): void {
   const type = String(body.type ?? "");
-  const opDate = String(body.opDate ?? "");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(opDate)) {
-    throw new UsageError("opDate must be YYYY-MM-DD");
-  }
+  realDate(body.opDate, "opDate");
   if (!(positiveDecimal(body.quantity, "quantity") > 0)) {
     throw new UsageError("quantity must be greater than zero");
   }
@@ -119,6 +116,54 @@ export function assertJournalRules(body: Record<string, unknown>): void {
       throw new UsageError("fiat requires rubReceived — the rubles actually received");
     }
   }
+}
+
+/** YYYY-MM-DD and a real calendar date — rejects 2026-13-45. */
+export function realDate(value: unknown, field: string): string {
+  const s = typeof value === "string" ? value.trim() : "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+    throw new UsageError(`${field} must be YYYY-MM-DD`);
+  }
+  const [y, m, d] = s.split("-").map(Number);
+  const dt = new Date(Date.UTC(y as number, (m as number) - 1, d as number));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== (m as number) - 1 || dt.getUTCDate() !== d) {
+    throw new UsageError(`${field} is not a real date: ${s}`);
+  }
+  return s;
+}
+
+/**
+ * Power rules the server enforces in parsePower/savePowerCore.
+ * An all-empty body DELETES the month, so requiring the four readings unless
+ * the caller explicitly asked to clear prevents a silent data loss in dry-run.
+ */
+export function assertPowerRules(body: Record<string, unknown>, opts: { empty: boolean }): void {
+  const read = (k: string) => String(body[k] ?? "").trim();
+  if (opts.empty) {
+    if (read("readDate") || read("meterStart") || read("meterEnd") || read("miningKwh")) {
+      throw new UsageError("--empty clears the month: do not send readDate, meterStart, meterEnd or miningKwh");
+    }
+    return;
+  }
+  const missing = ["readDate", "meterStart", "meterEnd", "miningKwh"].filter((k) => !read(k));
+  if (missing.length) {
+    throw new UsageError(
+      `power needs ${missing.join(", ")} — an all-empty body would DELETE the month. To clear it on purpose pass --empty --yes`,
+    );
+  }
+  realDate(read("readDate"), "readDate");
+  const num = (k: string) => {
+    const n = Number(read(k).replace(",", "."));
+    if (!Number.isFinite(n)) throw new UsageError(`${k} must be a number`);
+    return n;
+  };
+  const start = num("meterStart");
+  const end = num("meterEnd");
+  const mining = num("miningKwh");
+  if (end < start) throw new UsageError("meterEnd must be >= meterStart");
+  const used = end - start;
+  if (mining < 0) throw new UsageError("miningKwh must be >= 0");
+  if (mining > used) throw new UsageError(`miningKwh must be <= meterEnd - meterStart (${used})`);
 }
 
 export function assertMethod(name: string, method: string): ResourceSpec {
