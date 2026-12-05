@@ -231,28 +231,101 @@ Per source separately:
 - **Blockchain**: incoming transfers to the gateway wallet.
 - **Journal**: rows that already exist for the period (for step 6).
 
+**A deposit of an asset to its own service is a mining payout of that asset** — that is
+the accepted link from the history (`assetId → toServiceId`). Amounts are the ones actually
+received, minus the fee. **Transfers under 0.01 USDT are spam**: drop them and say so in
+the report. Do not drag dust into the tax books.
+
 Electricity: readings from the meter, tariff grid from the supplier — human input only.
 
-### Step 5 — write
+### Step 5 — price resolver (strict order)
 
-- **Mining**: `quantity` from the deposit, `rateUsdt` = price to USDT on the date, `txid`,
-  pool, destination service and wallet. **Never send `rateCbr`** — the server writes the
-  official rate itself.
-- **Fiat**: `quantity`, `rateUsdt` (1 for USDT, optional), `fromServiceId`, `toBankId`,
-  `rubReceived` = the rubles actually received. No CBR rate.
-- **Power**: `readDate`, `meterStart`, `meterEnd`, `miningKwh` — all four.
-- One `add` per fact, with `--preview` to see what the server stored. `--dry-run` first
-  if the body is unusual.
+**Mining — USDT per unit:**
+1. your own sale on the deposit day — `fact USDT / quantity`, minus the fee;
+2. no sale — the exchange daily close × (1 − fee);
+3. no market and no trades at all — the nearest public trade **after** the deposit, and
+   this is always named in the report as an assumption.
 
-### Step 6 — verify and report
+**Fiat — rubles:**
+- preferred: the rubles **actually received** on the bank statement → `rubReceived`;
+- if there is no statement: received USDT × the CBR rate on the day the rubles arrived;
+- a weekend or a holiday uses the rate in force that day (the CBR publishes the previous
+  business day's rate), and say which date the rate belongs to.
 
-Re-read every written row (`nalog get journal ID`) and compare with the source fact:
-quantity, rubles, txid, date. Fix by `nalog update` with the **whole** row, or delete and
-re-add.
+Mining `rateUsdt` is required in the request. `rateCbr` is never sent — the server writes
+the official rate itself.
 
-The report to the human states, per entry: what was written, from which source, and any
-assumption made. Skip assumptions means say so. If something could not be written (closed
-period, missing entity), say it plainly instead of silently dropping it.
+### Step 6 — de-duplication
+
+Before writing, take the `txid`s already in the journal for the period and subtract them
+from what you found. A matching `txid` means the row exists: skip it silently, no error.
+A duplicate in the tax books costs more than a check.
+
+### Step 7 — confirmation gate
+
+A period longer than one day runs in two phases:
+- **A. dry run** — "found N rows, per-asset totals, here are the assumptions", nothing written;
+- **B. after a yes** — write.
+
+One day (1–3 rows) may be written straight away, but the "decided myself" block in the
+report is mandatory anyway.
+
+### Step 8 — write
+
+`nalog schema journal` → build the payload → check the required fields → write. The check
+is cheap: `nalog add journal --json '…' --preview`.
+
+Required fields:
+- **mining**: `opDate`, `type`, `assetId`, `quantity`, `txid`, `rateUsdt`, plus
+  `fromPoolId`, `toServiceId`, `toWalletId`;
+- **fiat**: `opDate`, `type`, `assetId`, `rubReceived`, `fromServiceId`, `toBankId`.
+  `fromWalletId` is required only when `fromServiceId` is a **wallet** service; for an
+  exchange it must be omitted (the server answers "Кошелёк должен относиться к выбранным
+  сервису и активу" otherwise). `rateUsdt` is optional;
+- `rateCbr` is filled by the server — never send it.
+
+All ids come from the step 0 directories, never from memory.
+
+### Step 9 — verification
+
+- Re-read the row by id (`nalog get journal ID`) and compare date, quantity, rate or amount.
+- Reconcile both sides: total deposits ≈ total mining rows (dust excluded); incoming
+  transfers to the gateway wallet ≈ total fiat rows. A mismatch means a missed row — look
+  for it, do not "write it off".
+
+### Step 10 — report
+
+- Totals as a table: asset / quantity / USDT; fiat: rows / rubles.
+- A separate "decided myself" block: every assumption and what to confirm.
+- Price, pool and service assumptions go on top.
+
+### Step 11 — known API traps
+
+- `fiat` with a **wallet** service and no `fromWalletId` → `ERR_BUSINESS_RULE`,
+  «Кошелёк должен относиться к выбранным сервису и активу», exit 2. The problem is the
+  missing field, not the data. For an exchange service the field must be absent.
+- `nalog list journal --query fromPoolId=8` → exit 6: the filter is not supported. Verify by
+  re-reading rows by id.
+- `nalog safetrade trades` over a wide range → 500 `server.internal_error`; over a narrow
+  window → 0 rows (reported, not reproduced here). Walk in small windows or cache prices
+  per day.
+- Public SafeTrade trades, deep pagination (page 101) → HTTP 500 (reported).
+- Raw Ankr Advanced API (`ankr_getTokenTransfers`): `fromTimestamp` takes integer Unix
+  seconds only; an ISO string or another numeric form is rejected with `-32602`. The
+  `nalog ankr` commands use `eth_getLogs` with block ranges and are not affected.
+- `exit 2` is validation or a business rule, not the network. Retrying is pointless.
+
+## Prohibitions
+
+- Do not take data from past sessions' memory.
+- Do not keep a "profile" separately — read the directories and the journal.
+- Do not write into a closed period.
+- Do not write before checking against the schema.
+- Do not substitute a rate, pool or service silently — only through the report.
+- Do not substitute someone else's id when the entity is missing from the directories.
+- Do not mix pools between assets.
+- Do not drag dust into the tax books.
+- Do not ask more than five questions, and do not ask what the accounting already knows.
 
 ## 6. Scenarios
 

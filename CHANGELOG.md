@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.9.15 — pipeline steps 5-11: price resolver, dedup, gate, write, verify, traps
+
+The pipeline section grew from six steps to eleven plus a prohibition list, so an agent
+cannot invent a rate, a pool or a row:
+
+- **Step 4** now states the accepted rule: a deposit of an asset to its own service **is**
+  a mining payout of that asset (link from the history). Amounts are net of the fee, and
+  transfers under 0.01 USDT are spam — dropped and named in the report.
+- **Step 5 — price resolver, strict order.** Mining: own sale on the deposit day
+  (USDT/quantity, minus fee) → exchange daily close × (1 − fee) → nearest public trade
+  **after** the deposit, always reported as an assumption. Fiat: rubles actually received
+  → else USDT × CBR rate on the day the rubles arrived, with the weekend/holiday rule.
+- **Step 6 — de-duplication by `txid`**: a match means the row exists, skip silently.
+  A duplicate in the tax books costs more than a check.
+- **Step 7 — confirmation gate**: a multi-day period runs dry-run first ("N rows, totals,
+  assumptions") and writes only after a yes; a single day may write at once but still
+  reports "decided myself".
+- **Step 8 — write** with the exact required fields per type, and the honest correction
+  that `fromWalletId` is required for a **wallet** service and must be omitted for an
+  exchange.
+- **Step 9 — verification** with two-sided reconciliation: deposits ≈ mining rows
+  (dust excluded), gateway inflows ≈ fiat rows. A mismatch means a missed row.
+- **Step 10 — report** with totals and a separate "decided myself" block.
+- **Step 11 — known API traps** (`fromWalletId` / exit 2, no `fromPoolId` filter, SafeTrade
+  wide-range 500, deep pagination 500, Ankr timestamp format, exit 2 is not the network).
+  Two of them could not be reproduced here and are marked as reported, not verified.
+- **Prohibitions** list mirrors the domain rules so the pipeline cannot drift from them.
+
+
 ## 1.9.14 — end-to-end data entry pipeline in SKILL.md
 
 A new section 5, «Data entry pipeline (end to end)», spells out how an agent fills the
