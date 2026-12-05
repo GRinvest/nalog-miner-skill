@@ -138,27 +138,49 @@ export function assertQuery(path: string, query: Record<string, unknown>): void 
  */
 export function assertJournalRules(body: Record<string, unknown>): void {
   const type = String(body.type ?? "");
-  realDate(body.opDate, "opDate");
-  if (!(positiveDecimal(body.quantity, "quantity") > 0)) {
-    throw new UsageError("quantity must be greater than zero");
+  // Собираем ВСЕ проблемы, а не первую: иначе агент правит по одному полю
+  // за круг и получает по ошибке на каждый заход.
+  const problems: string[] = [];
+  try {
+    realDate(body.opDate, "opDate");
+  } catch (e) {
+    problems.push((e as Error).message);
   }
-  const tx = String(body.txid ?? "").trim();
+  const idOk = (v: unknown) => typeof v === "number" && Number.isInteger(v) && v > 0;
+  const numOk = (v: unknown) => {
+    if (typeof v !== "string" || !v.trim()) return false;
+    const n = Number(v.replace(",", "."));
+    return Number.isFinite(n) && n > 0;
+  };
+  if (!numOk(body.quantity)) problems.push("quantity must be a string number greater than zero");
+
   if (type === "mining") {
-    if (!(positiveDecimal(body.rateUsdt, "rateUsdt") > 0)) {
-      throw new UsageError("mining requires rateUsdt greater than zero");
+    if (!numOk(body.rateUsdt)) problems.push("mining requires rateUsdt greater than zero");
+    if (!String(body.txid ?? "").trim()) problems.push("mining requires txid — the payout txid goes into the tax report");
+    const ids: Array<[string, unknown]> = [
+      ["assetId", body.assetId],
+      ["fromPoolId", body.fromPoolId],
+      ["toServiceId", body.toServiceId],
+      ["toWalletId", body.toWalletId],
+    ];
+    for (const [name, value] of ids) {
+      if (!idOk(value)) problems.push(`${name} is required (integer id)`);
     }
-    if (!tx) throw new UsageError("mining requires txid — the payout txid goes into the tax report");
-    needId(body.assetId, "assetId");
-    needId(body.fromPoolId, "fromPoolId");
-    needId(body.toServiceId, "toServiceId");
-    needId(body.toWalletId, "toWalletId");
   } else if (type === "fiat") {
-    needId(body.assetId, "assetId");
-    needId(body.fromServiceId, "fromServiceId");
-    needId(body.toBankId, "toBankId");
-    if (!(positiveDecimal(body.rubReceived, "rubReceived") > 0)) {
-      throw new UsageError("fiat requires rubReceived — the rubles actually received");
+    for (const [name, value] of [
+      ["assetId", body.assetId],
+      ["fromServiceId", body.fromServiceId],
+      ["toBankId", body.toBankId],
+    ] as Array<[string, unknown]>) {
+      if (!idOk(value)) problems.push(`${name} is required (integer id)`);
     }
+    if (!numOk(body.rubReceived)) problems.push("fiat requires rubReceived — the rubles actually received");
+  } else {
+    problems.push(`type must be "mining" or "fiat", got ${JSON.stringify(type)}`);
+  }
+
+  if (problems.length) {
+    throw new UsageError(problems.length === 1 ? (problems[0] as string) : `journal body has ${problems.length} problems: ${problems.join("; ")}`);
   }
 }
 

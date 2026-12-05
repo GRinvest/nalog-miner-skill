@@ -4,7 +4,7 @@ description: >-
   Mining accounting in Crypto Accounting (https://nalogminer.ru): mining payouts
   and fiat withdrawals, electricity meter readings. Use when the human says they
   mined, withdrew to rubles, or wants meter readings recorded. Exchange and service integrations live in integrations/ (section 8).
-api_version: "2.2.0"
+api_version: "2.3.0"
 repository: https://github.com/GRinvest/nalog-miner-skill
 ---
 
@@ -29,6 +29,12 @@ numbered fields with `nalog schema journal|power|tariff`.
 
 **One row at a time**: `nalog get journal 42` reads a deal by id;
 `nalog get power --meter 1 --year 2026 --month 12` reads one meter month.
+
+**Server errors carry a stable `code`** next to the human text — branch on it, not on
+the Russian wording: `ERR_ASSET_UNKNOWN`, `ERR_BAD_CONTENT_TYPE`,
+`ERR_ATTACHMENTS_FIAT_ONLY`, `ERR_TYPE_NOT_SUPPORTED`, `ERR_PERIOD_CLOSED`,
+`ERR_NOT_FOUND`, `ERR_RATE_LIMIT`, `ERR_BUSINESS_RULE`. The CLI prints it in the
+`error.code` field, e.g. `{"error":{"message":"…","code":"ERR_ASSET_UNKNOWN","exit":2}}`.
 
 **Most common rejections (exit 6, before the network):**
 - `mining` without `rateUsdt` — the coin price in USDT on the date is required;

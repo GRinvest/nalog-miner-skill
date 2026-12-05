@@ -996,7 +996,7 @@ async function runSkillUpdate(args: Args): Promise<number> {
     copied,
     changed,
     unchanged,
-    upToDate: changed.length === 0,
+    updatedThisRun: changed.length > 0,
     next: [`nalog skill check --dir ${dir}`],
   });
   return EXIT.ok;
@@ -1438,7 +1438,7 @@ run()
     }
     if (err instanceof ApiError) {
       process.stderr.write(
-        `${JSON.stringify({ error: { message: err.message, status: err.status, exit: err.exit } }, null, 2)}\n`,
+        `${JSON.stringify({ error: { message: err.message, code: err.code, status: err.status, exit: err.exit } }, null, 2)}\n`,
       );
       process.exitCode = err.exit;
       return;

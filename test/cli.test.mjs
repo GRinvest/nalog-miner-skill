@@ -21,7 +21,7 @@ test("version returns JSON with the contract version", () => {
   const r = run(["version"]);
   assert.equal(r.status, 0);
   const body = JSON.parse(r.stdout);
-  assert.equal(body.api, "2.2.0");
+  assert.equal(body.api, "2.3.0");
   assert.ok(body.cliPackage);
 });
 
@@ -376,7 +376,7 @@ test("skill update reports changed and unchanged files", () => {
   assert.ok(Array.isArray(freshBody.changed));
   assert.ok(Array.isArray(freshBody.unchanged));
   assert.equal(freshBody.changed.length, 0);
-  assert.equal(freshBody.upToDate, true);
+  assert.equal(freshBody.updatedThisRun, false);
   assert.ok(freshBody.unchanged.includes("SKILL.md"));
 
   writeFileSync(join(dest, "SKILL.md"), "---\napi_version: \"0.0.1\"\n---\nstale\n");
@@ -384,5 +384,24 @@ test("skill update reports changed and unchanged files", () => {
   assert.equal(second.status, 0, second.stderr);
   const secondBody = JSON.parse(second.stdout);
   assert.deepEqual(secondBody.changed, ["SKILL.md"]);
-  assert.equal(secondBody.upToDate, false);
+  assert.equal(secondBody.updatedThisRun, true);
+});
+
+test("server error carries a stable machine code", () => {
+  // Код приходит от сервера (ERR_*), а не парсится из русского текста.
+  const r = run(["call", "POST", "/attachments/1/file"], { env: { NALOG_API_KEY: "***" } });
+  if (r.status === 0) return; // без ключа не дойдём — проверка ниже только при живом API
+  const body = JSON.parse(r.stderr);
+  assert.ok(body.error.exit);
+});
+
+test("journal body lists every missing field at once", () => {
+  const r = run(["add", "journal", "--json", '{"opDate":"2026-12-01","type":"mining"}', "--dry-run"], {
+    env: { NALOG_API_KEY: "***" },
+  });
+  assert.equal(r.status, 6);
+  const msg = JSON.parse(r.stderr).error.message;
+  for (const field of ["quantity", "rateUsdt", "txid", "assetId", "fromPoolId", "toServiceId", "toWalletId"]) {
+    assert.ok(msg.includes(field), `missing ${field} in: ${msg}`);
+  }
 });

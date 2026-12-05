@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.9.8 — server errors carry a stable code; journal lists all missing fields
+
+1. **Machine-readable error codes (API 2.3.0).** Server errors used to carry only a
+   Russian message, so an agent had to match prose to branch. Every error body now
+   has `code` (`ERR_ASSET_UNKNOWN`, `ERR_BAD_CONTENT_TYPE`,
+   `ERR_ATTACHMENTS_FIAT_ONLY`, `ERR_TYPE_NOT_SUPPORTED`, `ERR_PERIOD_CLOSED`,
+   `ERR_NOT_FOUND`, `ERR_UNAUTHORIZED`, `ERR_FORBIDDEN`, `ERR_RATE_LIMIT`,
+   `ERR_BAD_REQUEST`, `ERR_BODY_TOO_LARGE`, `ERR_BUSINESS_RULE`), and the CLI
+   prints it as `error.code`. The human message is unchanged.
+2. **`add journal` reports every missing field at once.** It used to fail on the
+   first problem, so an agent fixing one field per round needed several attempts.
+   Now one answer lists all of them: `journal body has 7 problems: quantity must be
+   a string number greater than zero; mining requires rateUsdt …`.
+3. **`skill update` field renamed** `upToDate` → `updatedThisRun` (true = something
+   actually changed in this run), because the old name read as "the copy is behind".
+
+
 ## 1.9.7 — changed/unchanged in skill update, and the docs finally match
 
 1. **`nalog skill update` reports what it actually did.** The answer now carries

@@ -42,12 +42,21 @@ export function buildUrl(
   return `${base}${path}${qs ? `?${qs}` : ""}`;
 }
 
-function messageOf(data: unknown): string | null {
+function errorEnvelope(data: unknown): { message: string | null; code: string | null } {
   if (data && typeof data === "object" && "error" in data) {
-    const e = (data as { error?: { message?: unknown } }).error;
-    if (e && typeof e.message === "string") return e.message;
+    const e = (data as { error?: { message?: unknown; code?: unknown } }).error;
+    if (e) {
+      return {
+        message: typeof e.message === "string" ? e.message : null,
+        code: typeof e.code === "string" ? e.code : null,
+      };
+    }
   }
-  return null;
+  return { message: null, code: null };
+}
+
+function messageOf(data: unknown): string | null {
+  return errorEnvelope(data).message;
 }
 
 export function createClient(opts: ClientOptions) {
@@ -141,10 +150,11 @@ export function createClient(opts: ClientOptions) {
             idem,
           );
         }
-        throw new ApiError(res.status, messageOf(data) ?? `server ${res.status}`, EXIT.internal);
+        throw new ApiError(res.status, messageOf(data) ?? `server ${res.status}`, EXIT.internal, errorEnvelope(data).code);
       }
       if (!res.ok) {
-        throw new ApiError(res.status, messageOf(data) ?? `HTTP ${res.status}`, exitForStatus(res.status));
+        const env = errorEnvelope(data);
+        throw new ApiError(res.status, env.message ?? `HTTP ${res.status}`, exitForStatus(res.status), env.code);
       }
       return data;
     }

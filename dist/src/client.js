@@ -18,13 +18,20 @@ export function buildUrl(base, path, query) {
         .join("&");
     return `${base}${path}${qs ? `?${qs}` : ""}`;
 }
-function messageOf(data) {
+function errorEnvelope(data) {
     if (data && typeof data === "object" && "error" in data) {
         const e = data.error;
-        if (e && typeof e.message === "string")
-            return e.message;
+        if (e) {
+            return {
+                message: typeof e.message === "string" ? e.message : null,
+                code: typeof e.code === "string" ? e.code : null,
+            };
+        }
     }
-    return null;
+    return { message: null, code: null };
+}
+function messageOf(data) {
+    return errorEnvelope(data).message;
 }
 export function createClient(opts) {
     const fetchImpl = opts.fetchImpl ?? fetch;
@@ -108,10 +115,11 @@ export function createClient(opts) {
                 if (isWrite && idem) {
                     throw new UnknownOutcomeError(`server responded ${res.status}. Outcome unknown — retry: nalog retry`, idem);
                 }
-                throw new ApiError(res.status, messageOf(data) ?? `server ${res.status}`, EXIT.internal);
+                throw new ApiError(res.status, messageOf(data) ?? `server ${res.status}`, EXIT.internal, errorEnvelope(data).code);
             }
             if (!res.ok) {
-                throw new ApiError(res.status, messageOf(data) ?? `HTTP ${res.status}`, exitForStatus(res.status));
+                const env = errorEnvelope(data);
+                throw new ApiError(res.status, env.message ?? `HTTP ${res.status}`, exitForStatus(res.status), env.code);
             }
             return data;
         }

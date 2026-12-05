@@ -28,6 +28,8 @@ export class ApiError extends Error {
     readonly status: number,
     message: string,
     readonly exit: number,
+    /** Стабильный машинный код от сервера (ERR_ASSET_UNKNOWN и т.п.). */
+    readonly code: string | null = null,
   ) {
     super(message);
     this.name = "ApiError";

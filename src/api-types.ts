@@ -45,7 +45,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -90,7 +93,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -103,7 +109,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -116,7 +125,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -166,7 +178,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -207,7 +222,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -220,7 +238,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -258,7 +279,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -271,7 +295,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -320,7 +347,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -367,7 +397,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -380,7 +413,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -393,7 +429,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -443,7 +482,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -482,7 +524,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -495,7 +540,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -550,7 +598,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -563,7 +614,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -601,7 +655,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -614,7 +671,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -663,7 +723,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -702,7 +765,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -715,7 +781,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -770,7 +839,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -783,7 +855,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -821,7 +896,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -834,7 +912,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -883,7 +964,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -922,7 +1006,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -935,7 +1022,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -990,7 +1080,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -1003,7 +1096,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -1041,7 +1137,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -1054,7 +1153,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -1103,7 +1205,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -1142,7 +1247,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -1155,7 +1263,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -1210,7 +1321,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -1223,7 +1337,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -1261,7 +1378,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -1274,7 +1394,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -1388,7 +1511,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -1443,7 +1569,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -1481,7 +1610,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -1611,7 +1743,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -1661,7 +1796,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -1674,7 +1812,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -1687,7 +1828,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -1737,7 +1881,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -1792,7 +1939,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -1805,7 +1955,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -1881,7 +2034,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -1894,7 +2050,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -1932,7 +2091,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -2017,7 +2179,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -2030,7 +2195,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -2151,7 +2319,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -2190,7 +2361,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -2244,7 +2418,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -2281,7 +2458,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };
@@ -2331,7 +2511,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             error?: {
+                                /** @description Текст для человека */
                                 message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
                             };
                         };
                     };

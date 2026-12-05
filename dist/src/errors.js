@@ -24,10 +24,14 @@ export class UsageError extends Error {
 export class ApiError extends Error {
     status;
     exit;
-    constructor(status, message, exit) {
+    code;
+    constructor(status, message, exit, 
+    /** Стабильный машинный код от сервера (ERR_ASSET_UNKNOWN и т.п.). */
+    code = null) {
         super(message);
         this.status = status;
         this.exit = exit;
+        this.code = code;
         this.name = "ApiError";
     }
 }
