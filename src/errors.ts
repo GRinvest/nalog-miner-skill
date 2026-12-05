@@ -51,6 +51,9 @@ export class UnknownOutcomeError extends Error {
 export function exitForStatus(status: number): number {
   if (status === 401 || status === 403) return EXIT.auth;
   if (status === 429) return EXIT.rate;
+  // 400 — запрос собран неверно (кривой query-параметр и т.п.): это ошибка
+  // вызова, а не бизнес-правило, и в документированном наборе это exit 6.
+  if (status === 400) return EXIT.usage;
   if (status === 404 || status === 409 || status === 422) return EXIT.data;
   if (status >= 500) return EXIT.internal;
   return EXIT.internal;

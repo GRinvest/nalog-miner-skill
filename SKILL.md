@@ -38,7 +38,8 @@ the Russian wording: `ERR_ASSET_UNKNOWN`, `ERR_BAD_CONTENT_TYPE`,
 
 **Most common rejections (exit 6, before the network):**
 - `mining` without `rateUsdt` — the coin price in USDT on the date is required;
-- `fiat` without `rubReceived` — the rubles actually received;
+- `fiat` without `assetId`, `fromServiceId`, `toBankId` or `rubReceived` — all four are required;
+  the rubles must be the amount actually received;
 - `power` without all four readings — an all-empty body would delete the month;
 - any query param the endpoint does not accept (`/wallets` takes only `limit`, `offset`).
 

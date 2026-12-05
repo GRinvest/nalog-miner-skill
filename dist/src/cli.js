@@ -35,7 +35,15 @@ function parseArgs(argv) {
                 const eq = value.indexOf("=");
                 if (eq < 1)
                     throw new UsageError(`--query expects key=value, got: ${value}`);
-                query[value.slice(0, eq)] = value.slice(eq + 1);
+                const key = value.slice(0, eq);
+                const val = value.slice(eq + 1);
+                // Склеенная строка «year=2026&month=12» уходила на сервер одним
+                // значением year и давала 400 «Некорректный параметр year» — виноват
+                // был month. Отвергаем до сети и говорим, как правильно.
+                if (val.includes("&") || key.includes("&")) {
+                    throw new UsageError(`each --query takes ONE key=value; repeat the flag for more params (got: ${value})`);
+                }
+                query[key] = val;
             }
             else {
                 flags.set(name, value);
@@ -621,7 +629,26 @@ async function run() {
             if (!args.flags.has("yes")) {
                 throw new UsageError("delete requires --yes: delete only when the human explicitly asks");
             }
-            out(await client(args.flags).del(`${r.path}/${id}`, { dryRun, idempotencyKey: idem }));
+            // Уже удалённая запись раньше отвечала тем же ok: true, что и реальное
+            // удаление. Сначала смотрим, есть ли она: пропавшая — deleted: false.
+            if (!dryRun && name === "journal") {
+                let existed = true;
+                try {
+                    await client(args.flags).get(`${r.path}/${id}`);
+                }
+                catch (e) {
+                    if (e instanceof ApiError && e.status === 404)
+                        existed = false;
+                    else
+                        throw e;
+                }
+                if (!existed) {
+                    out({ ok: true, deleted: false });
+                    return EXIT.ok;
+                }
+            }
+            const result = await client(args.flags).del(`${r.path}/${id}`, { dryRun, idempotencyKey: idem });
+            out({ ...result, deleted: true });
             return EXIT.ok;
         }
         case "archive":
@@ -672,7 +699,8 @@ async function run() {
             if (!args.flags.has("yes")) {
                 throw new UsageError("delete requires --yes: delete only when the human explicitly asks");
             }
-            out(await client(args.flags).del(`/attachments/${id}`, { dryRun, idempotencyKey: idem }));
+            const att = await client(args.flags).del(`/attachments/${id}`, { dryRun, idempotencyKey: idem });
+            out({ ...att, deleted: true });
             return EXIT.ok;
         }
         case "pending": {

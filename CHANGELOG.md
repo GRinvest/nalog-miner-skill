@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.9.9 — 400 is a usage error, glued --query rejected, deleted everywhere
+
+1. **Server 400 now exits 6.** `nalog list power --query year=abc` used to come back
+   as `exit 1`, which is outside the documented 0/2/3/4/5/6 set and read as an
+   internal failure. A malformed request is a usage error: the mapping is 400 → 6.
+2. **`--query "year=2026&month=12"` is rejected before the network.** The glued
+   string was sent whole as the value of `year`, and the server answered
+   "Некорректный параметр year" while `month` was the real culprit. The CLI now
+   says `each --query takes ONE key=value; repeat the flag for more params`.
+3. **`delete journal` and `attachment-delete` report `deleted`.** `delete power`
+   already did; the other two answered a bare `{ok: true}`. A journal row that is
+   already gone now answers `{ok: true, deleted: false}` instead of pretending it
+   removed something.
+4. **SKILL.md frequent-rejections list names `assetId` for fiat** — it was missing
+   although the server requires it and answers `assetId is required`.
+
+
 ## 1.9.8 — server errors carry a stable code; journal lists all missing fields
 
 1. **Machine-readable error codes (API 2.3.0).** Server errors used to carry only a

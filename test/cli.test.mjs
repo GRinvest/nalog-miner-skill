@@ -405,3 +405,31 @@ test("journal body lists every missing field at once", () => {
     assert.ok(msg.includes(field), `missing ${field} in: ${msg}`);
   }
 });
+
+test("a glued --query string is rejected before the network", () => {
+  const r = run(["list", "power", "--query", "year=2026&month=12"], { env: { NALOG_API_KEY: "***" } });
+  assert.equal(r.status, 6);
+  assert.match(r.stderr, /each --query takes ONE key=value/);
+});
+
+test("a server 400 maps to exit 6, not exit 1", async () => {
+  // Проверяем маппинг напрямую: сеть тут не нужна, а с фиктивным ключом
+  // запрос до сервера не доходит и вернул бы 401.
+  const { exitForStatus } = await import("../dist/src/errors.js");
+  assert.equal(exitForStatus(400), 6);
+  assert.equal(exitForStatus(401), 3);
+  assert.equal(exitForStatus(422), 2);
+});
+
+test("deletes report a deleted flag", () => {
+  // В dry-run ответ — превью запроса: нет ok, но deleted уже есть.
+  const j = run(["delete", "journal", "999999", "--yes", "--dry-run"], { env: { NALOG_API_KEY: "***" } });
+  assert.equal(j.status, 0, j.stderr);
+  const jb = JSON.parse(j.stdout);
+  assert.equal(jb.dryRun, true);
+  assert.equal(jb.deleted, true);
+
+  const a = run(["attachment-delete", "--id", "999999", "--yes", "--dry-run"], { env: { NALOG_API_KEY: "***" } });
+  assert.equal(a.status, 0, a.stderr);
+  assert.equal(JSON.parse(a.stdout).deleted, true);
+});
