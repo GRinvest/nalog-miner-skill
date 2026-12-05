@@ -65,6 +65,7 @@ import {
   resourceNames,
   validateDraft,
   assertPowerRules,
+  assertQuery,
 } from "./contract.js";
 import { createClient, type Method } from "./client.js";
 import { ApiError, EXIT, UnknownOutcomeError, UsageError } from "./errors.js";
@@ -208,6 +209,19 @@ function client(flags: Flags) {
   return createClient({ key: info.key, baseUrl: baseUrl(str(flags, "base-url")) });
 }
 
+/** Хвостовые нули у количеств и курсов — только для показа, не для отправки. */
+function trimJournalNumbers(body: unknown): unknown {
+  if (typeof body !== "object" || body === null) return body;
+  const fields = ["quantity", "toQuantity", "rateUsdt", "toRateUsdt", "rateCbr", "rubReceived"];
+  const out: Record<string, unknown> = { ...(body as Record<string, unknown>) };
+  for (const f of fields) {
+    const v = out[f];
+    if (typeof v !== "string" || !v.includes(".")) continue;
+    out[f] = v.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
+  }
+  return out;
+}
+
 function listQuery(args: Args): Record<string, string | number | undefined> {
   const q: Record<string, string | number | undefined> = { ...args.query };
   const limit = str(args.flags, "limit");
@@ -215,6 +229,44 @@ function listQuery(args: Args): Record<string, string | number | undefined> {
   if (limit !== undefined) q.limit = limit;
   if (offset !== undefined) q.offset = offset;
   return q;
+}
+
+/**
+ * Каталоги отдают только id. --with-names джойнит тикер/имя сервиса/имя
+ * счётчика на стороне CLI, чтобы агенту не приходилось склеивать вручную.
+ */
+async function withNames(name: string, body: unknown, flags: Flags): Promise<unknown> {
+  const b = body as { items?: Array<Record<string, unknown>> };
+  if (!Array.isArray(b?.items)) return body;
+  const c = client(flags);
+  if (name === "wallets") {
+    const [assets, services] = await Promise.all([
+      c.get("/assets", { query: {} }) as Promise<{ items: Array<{ id: number; ticker: string; network: string }> }>,
+      c.get("/services", { query: {} }) as Promise<{ items: Array<{ id: number; name: string }> }>,
+    ]);
+    const assetById = new Map(assets.items.map((a) => [a.id, a]));
+    const serviceById = new Map(services.items.map((x) => [x.id, x]));
+    return {
+      ...b,
+      items: b.items.map((w) => {
+        const a = assetById.get(Number(w.assetId));
+        const svc = serviceById.get(Number(w.serviceId));
+        return { ...w, ticker: a?.ticker ?? null, network: a?.network ?? null, serviceName: svc?.name ?? null };
+      }),
+    };
+  }
+  if (name === "power") {
+    const meters = (await c.get("/meters", { query: {} })) as { items: Array<{ id: number; name: string; number: string }> };
+    const byId = new Map(meters.items.map((m) => [m.id, m]));
+    return {
+      ...b,
+      items: b.items.map((r) => {
+        const m = r.meterId == null ? undefined : byId.get(Number(r.meterId));
+        return { ...r, meterName: m?.name ?? null, meterNumber: m?.number ?? null };
+      }),
+    };
+  }
+  return body;
 }
 
 const ATTACHMENT_MIME: Record<string, string> = {
@@ -348,7 +400,9 @@ async function run(): Promise<number> {
       const pkg = JSON.parse(
         readFileSync(new URL("../../package.json", import.meta.url), "utf8"),
       ) as { version?: string };
-      out({ package: pkg.version ?? null, api: apiVersion() });
+      // `api` is the contract version, not the install version: they move
+      // independently and a mismatch is not "the skill is outdated".
+      out({ cliPackage: pkg.version ?? null, api: apiVersion(), note: "cliPackage is this CLI; api is the contract it speaks" });
       return EXIT.ok;
     }
 
@@ -447,7 +501,12 @@ async function run(): Promise<number> {
       const name = args.positional[1];
       if (!name) throw new UsageError(`name a resource: ${resourceNames().join(", ")}`);
       const r = assertMethod(name, "GET");
-      out(await client(args.flags).get(r.path, { query: listQuery(args) }));
+      const query = listQuery(args);
+      // Сервер молча игнорирует неизвестные ключи: `list wallets --query
+      // serviceId=1` возвращал кошельки всех сервисов. Проверяем по контракту.
+      assertQuery(r.path, query);
+      const body = await client(args.flags).get(r.path, { query });
+      out(args.flags.has("with-names") ? await withNames(name, body, args.flags) : body);
       return EXIT.ok;
     }
 
@@ -457,7 +516,10 @@ async function run(): Promise<number> {
       const r = assertMethod(name, "GET");
       if (!r.id) throw new UsageError(`resource "${name}" has no get-by-id — use nalog list ${name}`);
       const id = parseId(args.positional[2]);
-      out(await client(args.flags).get(`${r.path}/${id}`));
+      const body = await client(args.flags).get(`${r.path}/${id}`);
+      // Количества приходят с 12 знаками («1.234000000000»). Это шум в глазах
+      // агента; округляем только в выводе, тело запроса не трогаем.
+      out(name === "journal" ? trimJournalNumbers(body) : body);
       return EXIT.ok;
     }
 
@@ -554,6 +616,21 @@ async function run(): Promise<number> {
         out(await client(args.flags).del(`/tariffs/${from}`, { dryRun, idempotencyKey: idem }));
         return EXIT.ok;
       }
+      if (rawName === "power" || rawName === "powers") {
+        // Удаление месяца = POST /power с пустыми показаниями (сервер так чистит).
+        // Делаем явную команду: «delete power» читается, «add --empty» — нет.
+        const meterId = Number(str(args.flags, "meter") ?? args.positional[2]);
+        const year = Number(str(args.flags, "year"));
+        const month = Number(str(args.flags, "month"));
+        if (!Number.isInteger(meterId) || meterId < 1) throw new UsageError("delete power requires --meter ID");
+        if (!Number.isInteger(year) || year < 2000 || year > 2100) throw new UsageError("delete power requires --year YYYY");
+        if (!Number.isInteger(month) || month < 1 || month > 12) throw new UsageError("delete power requires --month 1-12");
+        if (!args.flags.has("yes")) {
+          throw new UsageError("delete requires --yes: delete only when the human explicitly asks");
+        }
+        out(await client(args.flags).post("/power", { body: { meterId, year, month }, dryRun, idempotencyKey: idem }));
+        return EXIT.ok;
+      }
       const name = rawName;
       const r = assertMethod(name, "DELETE");
       const id = parseId(args.positional[2]);
@@ -645,10 +722,12 @@ async function run(): Promise<number> {
       }
       const body =
         method === "GET" ? undefined : validateCallBody(await readBody(args.flags));
+      const query = listQuery(args);
+      assertQuery(path, query);
       out(
         await client(args.flags).call(method as Method, path, {
           body,
-          query: listQuery(args),
+          query,
           dryRun,
           idempotencyKey: idem,
         }),

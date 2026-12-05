@@ -4,7 +4,7 @@ description: >-
   Mining accounting in Crypto Accounting (https://nalogminer.ru): mining payouts
   and fiat withdrawals, electricity meter readings. Use when the human says they
   mined, withdrew to rubles, or wants meter readings recorded. Exchange and service integrations live in integrations/ (section 8).
-api_version: "2.1.0"
+api_version: "2.2.0"
 repository: https://github.com/GRinvest/nalog-miner-skill
 ---
 
@@ -167,19 +167,25 @@ existing month instead of creating one. Attachments are not part of this body �
 they are added and removed only with `nalog attach --meter …` /
 `nalog attachment-delete`, so editing readings never touches the display photo.
 
+Deleting a parent row (a journal entry, a power month) also deletes its
+attachments — no orphans are left behind, and you do not have to remove them
+first.
+
 ### "Set the electricity tariff grid"
 
 A grid is a set of steps sharing one effective date (`validFrom`). A month is
 priced once, on the sum of every meter's consumption, by the grid effective at
-that month's end. Replacing a grid recalculates every still-open month that uses
-it. A closed period cannot be changed — open it in the cabinet, or add a later grid.
-Cost is computed when the month is read, so a replaced grid recalculates every open
-month on read; a separate `recalc` command is not needed. `POST` with the same
-`validFrom` is an upsert while its months are open, `PUT /tariffs/{validFrom}`
-overwrites the grid under the same rule, and `DELETE /tariffs/{validFrom}` removes it
-while its months are open — a closed period still refuses all three. The response
-carries `usedInMonths: ["2026-11"]`, so you see the grid already prices a month
-before trying to delete it.
+that month's end. Cost is computed when the month is read, so replacing a grid
+recalculates every still-open month on read — there is no `recalc` command.
+
+| Command | Method | What it does | Open month | Closed period |
+|---|---|---|---|---|
+| `nalog add tariff --from D` | POST | create a grid, or upsert if D already exists | allowed | refused |
+| `nalog update tariff --from D` | PUT | overwrite the grid for D | allowed | refused |
+| `nalog delete tariff --from D --yes` | DELETE | remove the whole grid | allowed | refused |
+
+The response carries `usedInMonths: ["2026-11"]`, so you see that a grid already
+prices a month before trying to delete it.
 
 ```bash
 nalog tariffs                      # all grids; also caches them locally for --dry-run
@@ -266,6 +272,14 @@ Attachments: `--journal ID` `--meter ID` `--year Y` `--month M` `--out PATH` `--
 
 `Idempotency-Key` is generated automatically for every write. Pass `--idem` only
 when you intentionally repeat the same request.
+
+`--dry-run` prints the `idempotencyKey` it would send. Take it and repeat with
+`--idem` when you need the exact same request replayed (a retry after exit 5):
+
+```bash
+nalog add journal --json '{…}' --dry-run        # prints idempotencyKey
+nalog add journal --json '{…}' --idem <that-key> # same request, still one row
+```
 
 `--dry-run` works on `add` and `update`. It does not call the network, but it does
 reject a journal body the server would reject for missing fields (exit 6): mining needs

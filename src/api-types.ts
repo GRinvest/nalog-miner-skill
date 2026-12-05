@@ -416,7 +416,10 @@ export interface paths {
         /** Монеты: список */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    limit?: number;
+                    offset?: number;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -633,7 +636,10 @@ export interface paths {
         /** Пулы: список */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    limit?: number;
+                    offset?: number;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -850,7 +856,10 @@ export interface paths {
         /** Сервисы: список */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    limit?: number;
+                    offset?: number;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1067,7 +1076,10 @@ export interface paths {
         /** Кошельки: список */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    limit?: number;
+                    offset?: number;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1284,7 +1296,10 @@ export interface paths {
         /** Банки: список (только чтение — реквизиты заводит человек) */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    limit?: number;
+                    offset?: number;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1320,7 +1335,10 @@ export interface paths {
         /** Счётчики: список */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    limit?: number;
+                    offset?: number;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1812,6 +1830,8 @@ export interface paths {
                 query?: {
                     year?: number;
                     meterId?: number;
+                    limit?: number;
+                    offset?: number;
                 };
                 header?: never;
                 path?: never;
@@ -2379,6 +2399,10 @@ export interface components {
         };
         AttachmentList: {
             items?: components["schemas"]["AttachmentMeta"][];
+            /** @description Всего записей, без учёта limit/offset */
+            total?: number;
+            limit?: number;
+            offset?: number;
         };
         /** @description Файл до 10 МБ: PDF, PNG, JPEG, WEBP, GIF, MP4, WEBM. dataUrl = data:<mime>;base64,<содержимое>. Сервер проверяет содержимое по magic bytes, а не по заявленному типу. */
         AttachmentUpload: {
@@ -2479,6 +2503,10 @@ export interface components {
         };
         AssetList: {
             items?: components["schemas"]["Asset"][];
+            /** @description Всего записей, без учёта limit/offset */
+            total?: number;
+            limit?: number;
+            offset?: number;
         };
         Pool: {
             id?: number;
@@ -2497,6 +2525,10 @@ export interface components {
         };
         PoolList: {
             items?: components["schemas"]["Pool"][];
+            /** @description Всего записей, без учёта limit/offset */
+            total?: number;
+            limit?: number;
+            offset?: number;
         };
         Service: {
             id?: number;
@@ -2523,6 +2555,10 @@ export interface components {
         };
         ServiceList: {
             items?: components["schemas"]["Service"][];
+            /** @description Всего записей, без учёта limit/offset */
+            total?: number;
+            limit?: number;
+            offset?: number;
         };
         Wallet: {
             id?: number;
@@ -2544,6 +2580,10 @@ export interface components {
         };
         WalletList: {
             items?: components["schemas"]["Wallet"][];
+            /** @description Всего записей, без учёта limit/offset */
+            total?: number;
+            limit?: number;
+            offset?: number;
         };
         Bank: {
             id?: number;
@@ -2555,6 +2595,10 @@ export interface components {
         };
         BankList: {
             items?: components["schemas"]["Bank"][];
+            /** @description Всего записей, без учёта limit/offset */
+            total?: number;
+            limit?: number;
+            offset?: number;
         };
         Meter: {
             id?: number;
@@ -2579,6 +2623,10 @@ export interface components {
         };
         MeterList: {
             items?: components["schemas"]["Meter"][];
+            /** @description Всего записей, без учёта limit/offset */
+            total?: number;
+            limit?: number;
+            offset?: number;
         };
         PowerRow: {
             meterId?: number;
@@ -2616,6 +2664,10 @@ export interface components {
         };
         PowerList: {
             items?: components["schemas"]["PowerRow"][];
+            /** @description Всего записей, без учёта limit/offset */
+            total?: number;
+            limit?: number;
+            offset?: number;
         };
         /** @description Нижнюю границу не передают. Первая ступень всегда с 0. Следующая начинается сама: предыдущий потолок + 1. Человек задаёт только потолок и цену. Потолки строго возрастают в порядке массива. null — только у последней ступени и только один раз. Если последняя ступень с потолком — объём выше него считается по её цене, это предупреждение в ответе. */
         TariffStepDraft: {
@@ -2635,6 +2687,10 @@ export interface components {
         };
         TariffGridList: {
             items?: components["schemas"]["TariffGrid"][];
+            /** @description Всего записей, без учёта limit/offset */
+            total?: number;
+            limit?: number;
+            offset?: number;
         };
         TariffSaveResult: {
             ok?: boolean;
@@ -2710,6 +2766,10 @@ export interface components {
         };
         BalanceList: {
             items?: components["schemas"]["Balance"][];
+            /** @description Всего записей, без учёта limit/offset */
+            total?: number;
+            limit?: number;
+            offset?: number;
         };
         CbrRate: {
             /** @description ₽ за 1 USD */

@@ -17,9 +17,14 @@ interface JsonSchema {
   properties?: Record<string, JsonSchema>;
 }
 
+interface PathParam {
+  name: string;
+  in: string;
+}
+
 interface OpenApiSpec {
   info: { version: string };
-  paths: Record<string, unknown>;
+  paths: Record<string, { get?: { parameters?: PathParam[] } } | undefined>;
   components: { schemas: Record<string, JsonSchema> };
 }
 
@@ -83,6 +88,45 @@ function positiveDecimal(value: unknown, field: string): number {
 function needId(value: unknown, field: string): void {
   if (typeof value !== "number" || !Number.isInteger(value) || value < 1) {
     throw new UsageError(`${field} is required (integer id)`);
+  }
+}
+
+/**
+ * Query keys an endpoint accepts, read from the contract. The server silently
+ * ignores unknown keys, so the CLI must reject them: `list wallets --query
+ * serviceId=1` used to return every wallet and exit 0.
+ */
+export function queryParams(template: string): string[] {
+  const params = spec().paths[template]?.get?.parameters ?? [];
+  return params.filter((p) => p.in === "query").map((p) => p.name);
+}
+
+/** Concrete path -> contract template, so `/power/month` and `/journal/42` both match. */
+export function matchPath(concrete: string): string | null {
+  const paths = Object.keys(spec().paths);
+  if (paths.includes(concrete)) return concrete;
+  for (const template of paths) {
+    if (!template.includes("{")) continue;
+    const re = new RegExp("^" + template.replace(/\{[^}]+\}/g, "[^/]+") + "$");
+    if (re.test(concrete)) return template;
+  }
+  return null;
+}
+
+export function assertQuery(path: string, query: Record<string, unknown>): void {
+  const template = matchPath(path);
+  if (template == null) {
+    throw new UsageError(`path not in the contract: ${path}`);
+  }
+  const allowed = queryParams(template);
+  const used = Object.entries(query)
+    .filter(([, v]) => v !== undefined && v !== "")
+    .map(([k]) => k);
+  const bad = used.filter((k) => !allowed.includes(k));
+  if (bad.length) {
+    throw new UsageError(
+      `unknown query param ${bad.join(", ")}; ${template} accepts ${allowed.length ? allowed.join(", ") : "no query params"}`,
+    );
   }
 }
 

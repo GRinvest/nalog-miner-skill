@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.9.3 — query validation, delete power, uniform list envelopes
+
+1. **Unknown query params are rejected** (exit 6) instead of being silently
+   dropped by the server: `list wallets --query serviceId=1` used to return every
+   wallet with exit 0, `list power --query month=12` returned November. The CLI
+   now reads accepted keys from the contract and names them in the error. Applies
+   to `list` and `call`.
+2. **`nalog delete power --meter ID --year Y --month M --yes`** — a readable way to
+   clear a month; it POSTs the all-empty readings body the server treats as a
+   delete. `add power --empty --yes` still works.
+3. **`version` no longer prints `package`**: the field is `cliPackage`, next to
+   `api`, so an agent does not read the CLI version as "the install is stale".
+4. **`--with-names`** on `list wallets` / `list power` joins `ticker`, `network`,
+   `serviceName` and `meterName`/`meterNumber`, so no manual joins are needed.
+5. **Uniform list envelopes**: API 2.2.0 — every list returns
+   `{items, total, limit, offset}`, including catalogs, banks, meters and power
+   (they used to return only `items`), with `limit`/`offset` query params.
+6. Docs: attachments are deleted with their parent row (no orphans); the tariff
+   section is a command→method→effect table; `--idem` example taken from dry-run.
+7. `get journal` output trims trailing zeros on quantities and rates (display
+   only, request bodies unchanged).
+
+
 ## 1.9.2 — power: an empty body can no longer wipe a month
 
 `POST/PUT /power` with all four readings omitted is the server's "clear the month"

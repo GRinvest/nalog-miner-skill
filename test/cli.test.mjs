@@ -21,8 +21,8 @@ test("version returns JSON with the contract version", () => {
   const r = run(["version"]);
   assert.equal(r.status, 0);
   const body = JSON.parse(r.stdout);
-  assert.equal(body.api, "2.1.0");
-  assert.ok(body.package);
+  assert.equal(body.api, "2.2.0");
+  assert.ok(body.cliPackage);
 });
 
 test("help prints commands and exit codes", () => {
@@ -288,4 +288,43 @@ test("schema power no longer advertises files or empty", () => {
   assert.ok(!names.includes("files"));
   assert.ok(!names.includes("empty"));
   assert.match(body.hint, /nalog attach/);
+});
+
+test("list rejects a query param the endpoint does not accept", () => {
+  const r = run(["list", "wallets", "--query", "serviceId=1"], { env: { NALOG_API_KEY: "***" } });
+  assert.equal(r.status, 6);
+  assert.match(r.stderr, /unknown query param serviceId/);
+  assert.match(r.stderr, /\/wallets accepts/);
+});
+
+test("list power rejects month, which the endpoint never accepted", () => {
+  const r = run(["list", "power", "--query", "month=12"], { env: { NALOG_API_KEY: "***" } });
+  assert.equal(r.status, 6);
+  assert.match(r.stderr, /unknown query param month/);
+});
+
+test("delete power requires meter, year, month and --yes", () => {
+  const noMeter = run(["delete", "power", "--year", "2026", "--month", "11", "--yes"], { env: { NALOG_API_KEY: "***" } });
+  assert.equal(noMeter.status, 6);
+  assert.match(noMeter.stderr, /--meter ID/);
+
+  const noYes = run(["delete", "power", "--meter", "1", "--year", "2026", "--month", "11"], { env: { NALOG_API_KEY: "***" } });
+  assert.equal(noYes.status, 6);
+  assert.match(noYes.stderr, /--yes/);
+});
+
+test("version names the CLI package separately from the API contract", () => {
+  const r = run(["version"]);
+  assert.equal(r.status, 0, r.stderr);
+  const body = JSON.parse(r.stdout);
+  assert.ok(body.cliPackage);
+  assert.equal(body.package, undefined);
+  assert.match(body.api, /^\d+\.\d+\.\d+$/);
+});
+
+test("--with-names is a flag, not a query param", () => {
+  const r = run(["list", "wallets", "--with-names"], { env: { NALOG_API_KEY: "***" } });
+  // без ключа сеть не отвечает — но ошибка не «unknown query param»
+  assert.equal(r.status, 3);
+  assert.ok(!/unknown query param/.test(r.stderr));
 });

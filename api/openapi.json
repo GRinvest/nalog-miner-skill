@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Крипто Бухгалтерия — API для агентов",
-    "version": "2.1.0",
+    "version": "2.2.0",
     "description": "API на повседневные действия майнера: сделки, монеты, кошельки, сервисы, показания электроэнергии. Отчёты и настройки делает человек в кабинете. Все правила те же, что у веб-формы: нельзя списать больше, чем есть; у добычи обязателен курс ЦБ; продажа за рубли требует фактически полученную сумму. Авторизация — только заголовком с ключом (cookie не используются). Ключ выдаётся в кабинете: Настройки → API. Лимит 120 запросов/мин на ключ. Повторяйте запись с тем же Idempotency-Key — дубль не создастся. Вложения (PDF, фото, видео; до 10 МБ, до 5 на запись) — только у показаний счётчика и продажи за рубли: это доказательство связи с реальным миром. Лог действий ведётся только у счётчиков."
   },
   "servers": [
@@ -61,6 +61,16 @@
             "items": {
               "$ref": "#/components/schemas/AttachmentMeta"
             }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Всего записей, без учёта limit/offset"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
           }
         }
       },
@@ -306,6 +316,16 @@
             "items": {
               "$ref": "#/components/schemas/Asset"
             }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Всего записей, без учёта limit/offset"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
           }
         }
       },
@@ -349,6 +369,16 @@
             "items": {
               "$ref": "#/components/schemas/Pool"
             }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Всего записей, без учёта limit/offset"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
           }
         }
       },
@@ -409,6 +439,16 @@
             "items": {
               "$ref": "#/components/schemas/Service"
             }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Всего записей, без учёта limit/offset"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
           }
         }
       },
@@ -461,6 +501,16 @@
             "items": {
               "$ref": "#/components/schemas/Wallet"
             }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Всего записей, без учёта limit/offset"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
           }
         }
       },
@@ -496,6 +546,16 @@
             "items": {
               "$ref": "#/components/schemas/Bank"
             }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Всего записей, без учёта limit/offset"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
           }
         }
       },
@@ -553,6 +613,16 @@
             "items": {
               "$ref": "#/components/schemas/Meter"
             }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Всего записей, без учёта limit/offset"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
           }
         }
       },
@@ -645,6 +715,16 @@
             "items": {
               "$ref": "#/components/schemas/PowerRow"
             }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Всего записей, без учёта limit/offset"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
           }
         }
       },
@@ -698,6 +778,16 @@
             "items": {
               "$ref": "#/components/schemas/TariffGrid"
             }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Всего записей, без учёта limit/offset"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
           }
         }
       },
@@ -877,6 +967,16 @@
             "items": {
               "$ref": "#/components/schemas/Balance"
             }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Всего записей, без учёта limit/offset"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
           }
         }
       },
@@ -1493,6 +1593,25 @@
         "tags": [
           "Монеты"
         ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 100,
+              "maximum": 500
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 0
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Успех",
@@ -1750,6 +1869,25 @@
         "summary": "Пулы: список",
         "tags": [
           "Пулы"
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 100,
+              "maximum": 500
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 0
+            }
+          }
         ],
         "responses": {
           "200": {
@@ -2009,6 +2147,25 @@
         "tags": [
           "Сервисы"
         ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 100,
+              "maximum": 500
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 0
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Успех",
@@ -2266,6 +2423,25 @@
         "summary": "Кошельки: список",
         "tags": [
           "Кошельки"
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 100,
+              "maximum": 500
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 0
+            }
+          }
         ],
         "responses": {
           "200": {
@@ -2525,6 +2701,25 @@
         "tags": [
           "Банки"
         ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 100,
+              "maximum": 500
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 0
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Успех",
@@ -2544,6 +2739,25 @@
         "summary": "Счётчики: список",
         "tags": [
           "Электричество"
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 100,
+              "maximum": 500
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 0
+            }
+          }
         ],
         "responses": {
           "200": {
@@ -3113,6 +3327,23 @@
             "in": "query",
             "schema": {
               "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 100,
+              "maximum": 500
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 0
             }
           }
         ],
