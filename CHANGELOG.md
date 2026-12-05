@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.9.4 — update is a full replacement, dry-run previews delete, TL;DR
+
+1. **`update journal` is not a patch, and now says so.** A partial body
+   (`{"opDate","type","comment"}`) used to produce two different errors depending
+   on which check fired first. Every rejection now carries the same text: it
+   replaces the whole row, run `nalog get journal ID` and resend every field.
+2. **`delete power --dry-run` no longer demands `--yes`.** A dry run deletes
+   nothing, so it previews; `--yes` is required only on the real call.
+3. **SKILL.md documents `--with-names` and `nalog delete power`** — they existed
+   in the CLI since 1.9.3 but were only in this changelog, and the agent reads
+   SKILL.md, not the changelog.
+4. **SKILL.md opens with a TL;DR**: five commands cover almost every scenario
+   (doctor → list → add journal → add power → attach).
+5. `update` is spelled out as rule 9 in Domain rules; tax rules renumbered to 10.
+
+
 ## 1.9.3 — query validation, delete power, uniform list envelopes
 
 1. **Unknown query params are rejected** (exit 6) instead of being silently

@@ -584,8 +584,22 @@ async function run(): Promise<number> {
         return EXIT.ok;
       }
       const r = assertMethod(name, "PUT");
-      const body = validateDraft(name, coercePowerNumbers(name, await readBody(args.flags)));
-      if (name === "journal") assertJournalRules(body);
+      let body: Record<string, unknown>;
+      try {
+        body = validateDraft(name, coercePowerNumbers(name, await readBody(args.flags)));
+        if (name === "journal") assertJournalRules(body);
+      } catch (error) {
+        // PUT заменяет запись целиком: частичное тело (только comment) раньше давало
+        // разные ошибки в зависимости от того, что успело отвалиться. Говорим одно
+        // и то же и сразу подсказываем, что делать.
+        if (name === "journal" && error instanceof UsageError) {
+          const id = args.positional[2] ?? "ID";
+          throw new UsageError(
+            `update journal replaces the whole row, it is not a partial patch — ${error.message}. Run \`nalog get journal ${id}\` and resend every field`,
+          );
+        }
+        throw error;
+      }
       if (name === "power") {
         const empty = args.flags.has("empty");
         if (empty && !args.flags.has("yes")) {
@@ -625,7 +639,8 @@ async function run(): Promise<number> {
         if (!Number.isInteger(meterId) || meterId < 1) throw new UsageError("delete power requires --meter ID");
         if (!Number.isInteger(year) || year < 2000 || year > 2100) throw new UsageError("delete power requires --year YYYY");
         if (!Number.isInteger(month) || month < 1 || month > 12) throw new UsageError("delete power requires --month 1-12");
-        if (!args.flags.has("yes")) {
+        // --dry-run ничего не удаляет: превью показываем без подтверждения.
+        if (!args.flags.has("yes") && !dryRun) {
           throw new UsageError("delete requires --yes: delete only when the human explicitly asks");
         }
         out(await client(args.flags).post("/power", { body: { meterId, year, month }, dryRun, idempotencyKey: idem }));

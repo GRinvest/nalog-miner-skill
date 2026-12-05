@@ -14,6 +14,19 @@ Work through the `nalog` CLI from this repository. **Do not write your own HTTP
 client and do not use curl**: idempotency, retries after failure, and exit codes
 are already implemented. A custom wrapper risks recording the same deal twice.
 
+## TL;DR — five commands cover almost everything
+
+```bash
+nalog doctor                       # key, contract version, subscription, closed periods
+nalog list journal --query year=2026 --query month=12
+nalog add journal --json '{"opDate":"…","type":"mining",…}'   # or "type":"fiat"
+nalog add power --json '{"meterId":1,"year":2026,"month":12,"readDate":"…","meterStart":"…","meterEnd":"…","miningKwh":"…"}'
+nalog attach --meter 1 --year 2026 --month 12 --file display.png
+```
+
+`--dry-run` on any write shows the exact request without the network. Read
+numbered fields with `nalog schema journal|power|tariff`.
+
 ## 1. Install (once)
 
 Do not install from git through npm: npm 11 exits 0 and prints "added 1 package", but
@@ -100,8 +113,9 @@ Verified by live API calls, not from docs:
 5. **Mining**: `rateUsdt` (coin price in USDT on the date) is required. **Do not send `rateCbr`** — the server fills the official CBR USD/RUB rate for `opDate` itself. `nalog cbr-rate YYYY-MM-DD` only previews the rate. Do not call cbr.ru and do not invent a rate.
 6. **Fiat withdrawal** (`type: "fiat"`): `rubReceived` is the amount **actually received** in rubles (from the bank statement) — required. `fromServiceId` is where it came from, `toBankId` from `nalog list banks`. **The CBR rate is not needed here** and `rateUsdt` is optional: the rubles are already known, so nothing is converted.
 7. **A closed period cannot be changed**: `nalog periods` → `boundary` (`year*100+month`). The server rejects rows in that period and earlier. Only the human opens a period in the cabinet.
-8. **Delete only when the human explicitly asks.** The CLI requires `--yes`. Deleting a row is no longer blocked by other entries.
-9. **Tax reports and settings** are done by the human in the cabinet — the agent does not touch them.
+8. **Delete only when the human explicitly asks.** The CLI requires `--yes`. Deleting a row is no longer blocked by other entries. `nalog delete power --meter ID --year Y --month M --yes` clears a meter month (an alias for the empty readings body).
+9. **`update` replaces the whole row, it is not a patch.** To fix one field, run `nalog get journal ID` first and resend every field. A partial body is rejected with a message that says exactly this.
+10. **Tax reports and settings** are done by the human in the cabinet — the agent does not touch them.
 
 ## 5. Scenarios
 
@@ -145,7 +159,7 @@ compares it with the mining value at the end of the year.
 
 ```bash
 nalog list meters
-nalog list power
+nalog list power --with-names        # adds meterName/meterNumber to each row
 nalog add power --json '{
   "meterId":1,"year":2026,"month":11,"readDate":"2026-11-30",
   "meterStart":"1000","meterEnd":"1500","miningKwh":"480"
@@ -161,6 +175,9 @@ you pass `--empty --yes`; that is the only way to clear a month on purpose.
 `meterEnd` must be `>= meterStart` and `miningKwh <= meterEnd - meterStart`
 (checked locally, exit 6). Numbers are accepted for the three readings and sent
 as strings (`nalog schema power` shows the field table).
+
+To clear a month, use `nalog delete power --meter ID --year Y --month M --yes` —
+it reads as a delete and sends the empty-readings body the server treats as one.
 
 To fix a month, use `nalog update power` with the same key fields: PUT edits the
 existing month instead of creating one. Attachments are not part of this body —
@@ -243,6 +260,9 @@ nalog doctor | me | balances | periods
 nalog cbr-rate 2026-12-01
 nalog list journal --query type=mining --query year=2026 --limit 50
 nalog list assets|pools|services|wallets|banks|meters|power
+nalog list wallets --with-names      # adds ticker/network/serviceName
+nalog list power --with-names        # adds meterName/meterNumber
+nalog delete power --meter 1 --year 2026 --month 11 --yes   # clear a meter month
 nalog get journal 42
 nalog add journal --json '{…}'          # or --file draft.json, or JSON on stdin
 nalog update journal 42 --json '{…}'
