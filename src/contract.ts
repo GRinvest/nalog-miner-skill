@@ -115,8 +115,8 @@ export function assertJournalRules(body: Record<string, unknown>): void {
     needId(body.assetId, "assetId");
     needId(body.fromServiceId, "fromServiceId");
     needId(body.toBankId, "toBankId");
-    if (!(positiveDecimal(body.rateUsdt, "rateUsdt") > 0)) {
-      throw new UsageError("fiat requires rateUsdt (price to USDT) greater than zero");
+    if (!(positiveDecimal(body.rubReceived, "rubReceived") > 0)) {
+      throw new UsageError("fiat requires rubReceived — the rubles actually received");
     }
   }
 }

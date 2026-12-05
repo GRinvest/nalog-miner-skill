@@ -4,7 +4,7 @@ description: >-
   Mining accounting in Crypto Accounting (https://nalogminer.ru): mining payouts
   and fiat withdrawals, electricity meter readings. Use when the human says they
   mined, withdrew to rubles, or wants meter readings recorded. Exchange and service integrations live in integrations/ (section 8).
-api_version: "2.0.0"
+api_version: "2.1.0"
 repository: https://github.com/GRinvest/nalog-miner-skill
 ---
 
@@ -98,7 +98,7 @@ Verified by live API calls, not from docs:
 3. **Only two operation types exist: `mining` and `fiat`.** Swap and transfer were removed: they create no taxable base and only confuse the books. Wallet balances are not tracked — a withdrawal is not tied to the amount on the wallet, and "not enough asset" is not a thing any more.
 4. **`txid` is required for `mining`** — the payout txid, it goes into the tax report. There is no `transfer` and no `swap` any more.
 5. **Mining**: `rateUsdt` (coin price in USDT on the date) is required. **Do not send `rateCbr`** — the server fills the official CBR USD/RUB rate for `opDate` itself. `nalog cbr-rate YYYY-MM-DD` only previews the rate. Do not call cbr.ru and do not invent a rate.
-6. **Fiat withdrawal** (`type: "fiat"`): `rateUsdt` is the price of the asset in USDT (send `"1"` for USDT), `fromServiceId` is where it came from, `toBankId` from `nalog list banks`. **Do not send `rubReceived`** — the server computes the rubles as quantity x rateUsdt x the official CBR rate on the withdrawal date.
+6. **Fiat withdrawal** (`type: "fiat"`): `rubReceived` is the amount **actually received** in rubles (from the bank statement) — required. `fromServiceId` is where it came from, `toBankId` from `nalog list banks`. **The CBR rate is not needed here** and `rateUsdt` is optional: the rubles are already known, so nothing is converted.
 8. **A closed period cannot be changed**: `nalog periods` → `boundary` (`year*100+month`). The server rejects rows in that period and earlier. Only the human opens a period in the cabinet.
 9. **Delete only when the human explicitly asks.** The CLI requires `--yes`. Deleting a row is no longer blocked by other entries.
 10. **Tax reports and settings** are done by the human in the cabinet — the agent does not touch them.
@@ -133,13 +133,13 @@ If the coin/pool/wallet is missing from the catalog, create it: `nalog add asset
 nalog list banks
 nalog add journal --json '{
   "opDate":"2026-12-01","type":"fiat","assetId":2,"quantity":"37.85",
-  "rateUsdt":"1","fromServiceId":13,"toBankId":1
+  "rubReceived":"3155.86","fromServiceId":13,"toBankId":1
 }'
 ```
 
-`rateUsdt` is the price to USDT (USDT itself is `"1"`). The server takes the
-official CBR rate for the date and computes the rubles itself — do not send
-`rubReceived`.
+`rubReceived` is exactly what landed on the card — read it from the bank app.
+No CBR rate and no price conversion: the withdrawal is a fact, and the extra tax
+compares it with the mining value at the end of the year.
 
 ### "Record meter readings"
 
@@ -257,7 +257,7 @@ when you intentionally repeat the same request.
 `--dry-run` works on `add` and `update`. It does not call the network, but it does
 reject a journal body the server would reject for missing fields (exit 6): mining needs
 `txid`, `rateUsdt`, pool and destination (the CBR rate is filled by the server, do not send it); fiat needs
-`rateUsdt` and a bank. Catalog checks still happen only on a real write (exit 2).
+`rubReceived` and a bank. Catalog checks still happen only on a real write (exit 2).
 
 ## 7. When something does not add up
 

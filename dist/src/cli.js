@@ -649,14 +649,14 @@ const JOURNAL_FIELDS = [
     { field: "quantity", type: "decimal > 0", required: ["mining", "fiat"] },
     { field: "txid", type: "string", required: ["mining"], note: "payout txid; goes into the tax report" },
     { field: "comment", type: "string", required: [] },
-    { field: "rateUsdt", type: "decimal > 0", required: ["mining", "fiat"], note: "price to USDT; for USDT send 1" },
+    { field: "rateUsdt", type: "decimal > 0", required: ["mining"], note: "price to USDT; for USDT send 1; not needed on a withdrawal" },
     { field: "rateCbr", type: "decimal > 0", required: [], note: "filled by the server from the official CBR rate on opDate; do not send it" },
     { field: "fromPoolId", type: "int", required: ["mining"] },
     { field: "toServiceId", type: "int", required: ["mining"] },
     { field: "toWalletId", type: "int", required: ["mining"], note: "id from `nalog list wallets`" },
     { field: "fromServiceId", type: "int", required: ["fiat"], note: "where the withdrawal came from" },
     { field: "fromWalletId", type: "int", required: [], note: "optional; balances are not checked" },
-    { field: "rubReceived", type: "decimal", required: [], note: "computed by the server: quantity x rateUsdt x CBR; do not send it" },
+    { field: "rubReceived", type: "decimal > 0", required: ["fiat"], note: "fiat: the rubles actually received; no CBR rate needed" },
     { field: "toBankId", type: "int", required: ["fiat"], note: "id from `nalog list banks`" },
 ];
 async function runSchema(args) {
