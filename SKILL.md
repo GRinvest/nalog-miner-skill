@@ -202,7 +202,8 @@ All four readings — `readDate`, `meterStart`, `meterEnd`, `miningKwh` — are
 required. **An all-empty body DELETES the month**, so the CLI refuses one unless
 you pass `--empty --yes`; that is the only way to clear a month on purpose.
 `meterEnd` must be `>= meterStart` and `miningKwh <= meterEnd - meterStart`
-(checked locally, exit 6). Numbers are accepted for the three readings and sent
+(checked locally, exit 6). `householdKwh` is computed by the server as `totalKwh - miningKwh` —
+do not send it on `add`; the API rejects it as an unknown field. Numbers are accepted for the three readings and sent
 as strings (`nalog schema power` shows the field table).
 
 To clear a month, use `nalog delete power --meter ID --year Y --month M --yes` —

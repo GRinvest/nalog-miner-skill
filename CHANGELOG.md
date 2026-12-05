@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.9.12 — 404 on a meter month carries a code, symmetric add responses
+
+1. **`get power` on a missing month returns `code: "ERR_NOT_FOUND"`.** It threw a
+   bare `ApiError(404, …)` without a code, so an agent sorting by `code` saw a hole
+   exactly where the codes were introduced; journal and attachments already returned
+   `ERR_NOT_FOUND`.
+2. **`add journal --preview` answers `{ok, id, row}`** — the same shape as
+   `add power` (`{ok, preview}`), so an agent does not need two different parsers
+   for the two `add` commands.
+3. **`householdKwh` documented.** It is computed by the server as
+   `totalKwh - miningKwh`; sending it on `add` is rejected as an unknown field.
+
+
 ## 1.9.11 — attach takes a positional id, --preview says it needs a real write
 
 1. **`nalog attach journal 210 --file x.png`** works. Every other resource command

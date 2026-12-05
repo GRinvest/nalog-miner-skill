@@ -500,7 +500,7 @@ async function run() {
                 const list = (await client(args.flags).get("/power", { query: { year, meterId } }));
                 const row = (list.items ?? []).find((item) => Number(item.month) === month);
                 if (!row) {
-                    throw new ApiError(404, `no readings for meter ${meterId}, ${year}-${String(month).padStart(2, "0")}`, EXIT.data);
+                    throw new ApiError(404, `no readings for meter ${meterId}, ${year}-${String(month).padStart(2, "0")}`, EXIT.data, "ERR_NOT_FOUND");
                 }
                 // withNames отдаёт список; для get нужна сама строка месяца, не обёртка.
                 const named = args.flags.has("with-names")
@@ -561,7 +561,7 @@ async function run() {
             // вычисленные суммы) — иначе после add journal агент делает get вслепую.
             if (args.flags.has("preview") && name === "journal" && !dryRun && typeof result.id === "number") {
                 const saved = await client(args.flags).get(`${r.path}/${result.id}`);
-                out({ ...result, row: trimJournalNumbers(saved) });
+                out({ ok: true, ...result, row: trimJournalNumbers(saved) });
                 return EXIT.ok;
             }
             // --preview требует реальной записи: серверные поля (rateCbr, суммы)
