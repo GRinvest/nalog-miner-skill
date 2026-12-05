@@ -30,7 +30,7 @@ or manually:
 git clone --depth 1 https://github.com/GRinvest/nalog-miner-skill.git /opt/nalog-miner-skill
 chmod +x /opt/nalog-miner-skill/dist/src/cli.js
 ln -sf /opt/nalog-miner-skill/dist/src/cli.js /usr/local/bin/nalog
-nalog version                                # {"package":"<package.json>","api":"1.3.0"}
+nalog version                                # {"package":"<package.json>","api":"2.1.0"}
 ```
 
 Verify before anything else: `readlink -f "$(command -v nalog)"` must print an existing
@@ -99,9 +99,9 @@ Verified by live API calls, not from docs:
 4. **`txid` is required for `mining`** — the payout txid, it goes into the tax report. There is no `transfer` and no `swap` any more.
 5. **Mining**: `rateUsdt` (coin price in USDT on the date) is required. **Do not send `rateCbr`** — the server fills the official CBR USD/RUB rate for `opDate` itself. `nalog cbr-rate YYYY-MM-DD` only previews the rate. Do not call cbr.ru and do not invent a rate.
 6. **Fiat withdrawal** (`type: "fiat"`): `rubReceived` is the amount **actually received** in rubles (from the bank statement) — required. `fromServiceId` is where it came from, `toBankId` from `nalog list banks`. **The CBR rate is not needed here** and `rateUsdt` is optional: the rubles are already known, so nothing is converted.
-8. **A closed period cannot be changed**: `nalog periods` → `boundary` (`year*100+month`). The server rejects rows in that period and earlier. Only the human opens a period in the cabinet.
-9. **Delete only when the human explicitly asks.** The CLI requires `--yes`. Deleting a row is no longer blocked by other entries.
-10. **Tax reports and settings** are done by the human in the cabinet — the agent does not touch them.
+7. **A closed period cannot be changed**: `nalog periods` → `boundary` (`year*100+month`). The server rejects rows in that period and earlier. Only the human opens a period in the cabinet.
+8. **Delete only when the human explicitly asks.** The CLI requires `--yes`. Deleting a row is no longer blocked by other entries.
+9. **Tax reports and settings** are done by the human in the cabinet — the agent does not touch them.
 
 ## 5. Scenarios
 
@@ -241,6 +241,11 @@ nalog attach --meter 3 --year 2026 --month 12 --file display.png
 nalog attachments --journal 42
 nalog attachment-file --id 7 --out receipt.pdf
 nalog attachment-delete --id 7 --yes
+nalog tariffs [--date 2026-12-01]       # tariff grid at date; no date = all grids + local cache
+nalog add tariff --from 2027-01-01 --file grid.json
+nalog update tariff --from 2027-01-01 --file grid.json   # PUT, open months only
+nalog delete tariff --from 2027-01-01 --yes
+nalog schema journal|power|tariff       # field tables
 nalog pending | nalog retry             # unfinished request and its safe retry
 nalog call GET /journal --query limit=5 # any contract path when no command fits
 nalog add journal --json '{…}' --dry-run
@@ -248,7 +253,8 @@ nalog update journal 42 --json '{…}' --dry-run
 nalog keys [--check] | nalog skill check [--dir PATH] | version | help
 ```
 
-Flags: `--json` `--file` `--query k=v` `--limit` `--offset` `--idem KEY` `--dry-run` `--base-url URL` `--yes`.
+Flags: `--json` `--file` `--query k=v` `--limit` `--offset` `--idem KEY` `--dry-run` `--base-url URL` `--yes`
+`--from` (tariff commands) `--date` (tariffs) `--direction/--blocks` (ankr) `--category/--coin/--withdraw-type` (bybit).
 Attachments: `--journal ID` `--meter ID` `--year Y` `--month M` `--out PATH` `--name NAME`.
 
 `Idempotency-Key` is generated automatically for every write. Pass `--idem` only

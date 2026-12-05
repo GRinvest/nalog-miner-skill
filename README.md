@@ -1,7 +1,7 @@
 # nalog-miner-skill
 
 Агентский навык и CLI для «Крипто Бухгалтерия» (https://nalogminer.ru) — учёт майнинга:
-добыча, переводы, обмены, продажи за рубли, показания электросчётчиков.
+добыча и вывод в рубли, показания электросчётчиков.
 
 Сценарий: человек даёт агенту ссылку на этот репозиторий и ключ из кабинета.
 Агент ставит пакет, читает `SKILL.md` и работает готовыми командами — не изобретая
@@ -10,7 +10,9 @@
 ## Быстрый старт
 
 ```bash
-npm i -g github:GRinvest/nalog-miner-skill   # Node >= 20, сборка выполняется сама
+git clone --depth 1 https://github.com/GRinvest/nalog-miner-skill.git /opt/nalog-miner-skill
+chmod +x /opt/nalog-miner-skill/dist/src/cli.js
+ln -sf /opt/nalog-miner-skill/dist/src/cli.js /usr/local/bin/nalog
 printf '%s' "$KEY" | nalog key set           # ключ в ~/.config/nalog/keys.json (секция nalog, 600)
 nalog doctor                                 # ключ, версия API, подписка, периоды
 ```
@@ -67,7 +69,7 @@ integrations/             интеграции: папка на сервис (RE
 integrations/bybit/       Bybit: только чтение, белый список GET-путей
 integrations/safetrade/   SafeTrade: только чтение, HMAC nonce+kid
 integrations/ankr/        Ankr RPC: блокчейн только чтение, BSC/USDT BEP20, TORPC
-dist/                     сборка (создаётся при установке)
+dist/                     собранный CLI, лежит в репозитории
 api/openapi.json          снимок контракта с прода — не правится руками
 api/CHANGELOG.md          что менялось в контракте API
 scripts/check-contract.mjs  гейт дрейфа: снимок против живого API

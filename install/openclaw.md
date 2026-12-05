@@ -77,7 +77,7 @@ The command copies `SKILL.md`, `integrations/`, `api/`, `install/`, `README.md` 
 ```bash
 DEST="$WORKSPACE/skills/nalog-miner-skill"
 mkdir -p "$DEST"
-cp -r "$SRC/SKILL.md" "$SRC/integrations" "$SRC/api" "$SRC/install" "$SRC/README.md" "$DEST/"
+cp -r "$SRC/SKILL.md" "$SRC/integrations" "$SRC/api" "$SRC/install" "$SRC/README.md" "$SRC/CHANGELOG.md" "$DEST/"
 ```
 
 Copying only `SKILL.md` is not enough: its links to `integrations/<service>/README.md`

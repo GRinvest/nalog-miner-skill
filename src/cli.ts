@@ -266,12 +266,11 @@ Read:
 
 Write (Idempotency-Key is generated automatically):
   nalog add journal --json '{"opDate":"2026-12-01","type":"mining",...}'
-  echo '{"ticker":"PEARL","fullName":"Pearl","network":"PEARL"}' | nalog add assets
+  echo '{"ticker":"PEARL","fullName":"Pearl","network":"Mainnet"}' | nalog add assets
   nalog update journal 42 --file draft.json
   nalog update power --json '{"meterId":1,"year":2026,"month":12,"readDate":"2026-12-31","meterStart":"1000","meterEnd":"1500","miningKwh":"480"}'
                                         # PUT /power edits the month; files omitted = photos kept
   nalog delete journal 42 --yes         # only when the human explicitly asks
-                                        # delete newest-first: the server names the blocking id (#N)
   nalog archive 3 | nalog restore 3     # meter
 
 Attachments (meter readings and fiat withdrawals only; PDF/photo/video up to 10 MB, 5 per record):
