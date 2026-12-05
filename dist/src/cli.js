@@ -643,22 +643,20 @@ async function runSkillCheck(args) {
     return problems.length === 0 ? EXIT.ok : EXIT.data;
 }
 const JOURNAL_FIELDS = [
-    { field: "opDate", type: "YYYY-MM-DD", required: ["mining", "swap", "transfer", "fiat"] },
-    { field: "type", type: "mining|swap|transfer|fiat", required: ["mining", "swap", "transfer", "fiat"] },
-    { field: "assetId", type: "int", required: ["mining", "swap", "transfer", "fiat"] },
-    { field: "quantity", type: "decimal > 0", required: ["mining", "swap", "transfer", "fiat"] },
-    { field: "txid", type: "string", required: ["mining", "transfer"], note: "swap from a wallet also requires it" },
+    { field: "opDate", type: "YYYY-MM-DD", required: ["mining", "fiat"] },
+    { field: "type", type: "mining|fiat", required: ["mining", "fiat"], note: "swap and transfer are gone" },
+    { field: "assetId", type: "int", required: ["mining", "fiat"] },
+    { field: "quantity", type: "decimal > 0", required: ["mining", "fiat"] },
+    { field: "txid", type: "string", required: ["mining"], note: "payout txid; goes into the tax report" },
     { field: "comment", type: "string", required: [] },
-    { field: "rateUsdt", type: "decimal > 0", required: ["mining"] },
+    { field: "rateUsdt", type: "decimal > 0", required: ["mining", "fiat"], note: "price to USDT; for USDT send 1" },
     { field: "rateCbr", type: "decimal > 0", required: [], note: "filled by the server from the official CBR rate on opDate; do not send it" },
     { field: "fromPoolId", type: "int", required: ["mining"] },
-    { field: "toServiceId", type: "int", required: ["mining", "transfer"] },
-    { field: "toWalletId", type: "int", required: ["mining", "transfer"], note: "id from `nalog list wallets`, not from balances" },
-    { field: "toAssetId", type: "int", required: ["swap"], note: "must differ from assetId" },
-    { field: "toQuantity", type: "decimal > 0", required: ["swap"] },
-    { field: "fromServiceId", type: "int", required: ["swap", "transfer", "fiat"] },
-    { field: "fromWalletId", type: "int", required: [], note: "swap from a wallet: wallet id plus txid" },
-    { field: "rubReceived", type: "decimal > 0", required: ["fiat"] },
+    { field: "toServiceId", type: "int", required: ["mining"] },
+    { field: "toWalletId", type: "int", required: ["mining"], note: "id from `nalog list wallets`" },
+    { field: "fromServiceId", type: "int", required: ["fiat"], note: "where the withdrawal came from" },
+    { field: "fromWalletId", type: "int", required: [], note: "optional; balances are not checked" },
+    { field: "rubReceived", type: "decimal", required: [], note: "computed by the server: quantity x rateUsdt x CBR; do not send it" },
     { field: "toBankId", type: "int", required: ["fiat"], note: "id from `nalog list banks`" },
 ];
 async function runSchema(args) {

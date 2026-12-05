@@ -111,31 +111,12 @@ export function assertJournalRules(body: Record<string, unknown>): void {
     needId(body.fromPoolId, "fromPoolId");
     needId(body.toServiceId, "toServiceId");
     needId(body.toWalletId, "toWalletId");
-  } else if (type === "swap") {
-    needId(body.assetId, "assetId");
-    needId(body.toAssetId, "toAssetId");
-    if (body.assetId === body.toAssetId) {
-      throw new UsageError("swap assets must differ; the same asset is a transfer");
-    }
-    if (!(positiveDecimal(body.toQuantity, "toQuantity") > 0)) {
-      throw new UsageError("toQuantity must be greater than zero");
-    }
-    needId(body.fromServiceId, "fromServiceId");
-    if (body.fromWalletId != null && body.fromWalletId !== "" && !tx) {
-      throw new UsageError("swap from a wallet requires txid");
-    }
-  } else if (type === "transfer") {
-    needId(body.assetId, "assetId");
-    needId(body.fromServiceId, "fromServiceId");
-    needId(body.toServiceId, "toServiceId");
-    needId(body.toWalletId, "toWalletId");
-    if (!tx) throw new UsageError("transfer requires txid");
   } else if (type === "fiat") {
     needId(body.assetId, "assetId");
     needId(body.fromServiceId, "fromServiceId");
     needId(body.toBankId, "toBankId");
-    if (!(positiveDecimal(body.rubReceived, "rubReceived") > 0)) {
-      throw new UsageError("fiat requires rubReceived greater than zero");
+    if (!(positiveDecimal(body.rateUsdt, "rateUsdt") > 0)) {
+      throw new UsageError("fiat requires rateUsdt (price to USDT) greater than zero");
     }
   }
 }

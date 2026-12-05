@@ -22,10 +22,12 @@ test("schema journal: fields with required by operation type", () => {
   const body = JSON.parse(r.stdout);
   assert.equal(body.resource, "journal");
   const toWallet = body.fields.find((f) => f.field === "toWalletId");
-  assert.deepEqual(toWallet.required, ["mining", "transfer"]);
+  assert.deepEqual(toWallet.required, ["mining"]);
   assert.match(toWallet.note, /list wallets/);
   const txid = body.fields.find((f) => f.field === "txid");
-  assert.deepEqual(txid.required, ["mining", "transfer"]);
+  assert.deepEqual(txid.required, ["mining"]);
+  const kind = body.fields.find((f) => f.field === "type");
+  assert.match(kind.type, /mining\|fiat/);
   assert.equal(run(["schema", "unknown"]).status, 6);
 });
 

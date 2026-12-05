@@ -55,7 +55,7 @@ export interface paths {
         put?: never;
         /**
          * Сделки: создать (добыча, обмен, перевод, продажа за рубли)
-         * @description Те же проверки, что у веб-формы. Для добычи: fromPoolId, toServiceId/toWalletId, rateUsdt и rateCbr > 0. Для продажи за рубли: rubReceived — фактически полученные рубли. Повтор с тем же Idempotency-Key не создаёт дубль.
+         * @description Те же проверки, что у веб-формы. Для добычи: fromPoolId, toServiceId/toWalletId и rateUsdt. Курс ЦБ сервер берёт сам на дату операции. Для продажи за рубли: rubReceived — фактически полученные рубли. Повтор с тем же Idempotency-Key не создаёт дубль.
          */
         post: {
             parameters: {
@@ -2391,7 +2391,7 @@ export interface components {
             /** Format: date */
             opDate?: string;
             /** @enum {string} */
-            type?: "mining" | "swap" | "transfer" | "fiat";
+            type?: "mining" | "fiat";
             assetId?: number | null;
             toAssetId?: number | null;
             quantity?: string;
@@ -2434,23 +2434,19 @@ export interface components {
              */
             opDate: string;
             /**
-             * @description mining — добыча, swap — обмен, transfer — перевод, fiat — продажа за рубли
+             * @description mining — добыча, fiat — вывод в рубли
              * @enum {string}
              */
-            type: "mining" | "swap" | "transfer" | "fiat";
-            /** @description Монета операции (для swap — отдаваемая) */
+            type: "mining" | "fiat";
+            /** @description Монета операции */
             assetId?: number;
-            /** @description Получаемая монета (swap) */
-            toAssetId?: number;
             /** @description Количество, строкой: '33.83' */
             quantity?: string;
-            /** @description Полученное количество (swap) */
-            toQuantity?: string;
-            /** @description Курс монеты в USDT на дату. Для USDT = '1' */
+            /** @description Цена монеты к USDT на дату. Для USDT = '1'. При выводе в рубли рубли считает сервер по этой цене и курсу ЦБ */
             rateUsdt?: string;
-            /** @description Курс ЦБ USD/RUB на дату (обязателен для добычи; берите из /cbr-rate) */
+            /** @description Курс ЦБ USD/RUB на дату. Для добычи сервер подставляет официальный курс сам; присланное значение игнорируется */
             rateCbr?: string;
-            /** @description Сколько рублей фактически пришло на карту (fiat) */
+            /** @description Заполняет сервер: количество × цена к USDT × курс ЦБ на дату (fiat). Присланное значение игнорируется */
             rubReceived?: string;
             /** @description Пул-источник (mining) */
             fromPoolId?: number;
