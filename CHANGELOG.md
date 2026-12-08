@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9.19 — schema equipment/locations, contract 2.8.1
+
+`nalog schema equipment` and `nalog schema locations` list the fields with the
+FNS-report note on each. SKILL.md equipment section now documents `locationId`
+and `createdOn` instead of the removed free-text `location`, and says hours are
+derived from meter readings. Contract 2.8.1: the `Equipment` schema returns
+`locationId` and `createdOn` (it still documented `location`).
+
 ## 1.9.18 — locations and equipment hours (API 2.8.0)
 
 Locations are a catalogue: name + address, archive/restore, delete refused while meters or

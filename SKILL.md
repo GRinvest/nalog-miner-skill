@@ -4,7 +4,7 @@ description: >-
   Mining accounting in Crypto Accounting (https://nalogminer.ru): mining payouts
   and fiat withdrawals, electricity meter readings. Use when the human says they
   mined, withdrew to rubles, or wants meter readings recorded. Exchange and service integrations live in integrations/ (section 9).
-api_version: "2.8.0"
+api_version: "2.8.1"
 repository: https://github.com/GRinvest/nalog-miner-skill
 ---
 
@@ -319,8 +319,9 @@ All ids come from the step 0 directories, never from memory.
 ### Equipment (FNS equipment block, stage 1)
 
 `nalog list equipment` reads the device catalog: one card per physical unit with
-`name`, `kind`, `brand`, `model`, `powerW`, `serial`, `location`, `note`,
-`archivedOn`.
+`name`, `kind`, `brand`, `model`, `powerW`, `serial`, `locationId`, `note`,
+`createdOn`, `archivedOn`. `locationId` is an id from `nalog list locations`; a
+location change takes effect from the next month.
 
 `kind` is one of `asic`, `gpu_rig` (rig with more than one card), `pc_gpu`
 (desktop with a single card), `pc_cpu` (desktop without a card, CPU mining),
@@ -336,6 +337,10 @@ whatever string is sent.
 factory number. If a device has none, use the motherboard serial or your own
 marking such as `RIG-001`. `name` is unique case-insensitively. `powerW` must be
 a positive integer in watts, not kilowatts.
+
+Hours are never sent and never stored: the server derives them from meter
+readings — `nalog get equipment-month --year Y --month M` (see the equipment
+page). Field reference: `nalog schema equipment`, `nalog schema locations`.
 
 Create / edit / archive / restore / delete live in the cabinet
 (Settings → Dictionaries → Equipment); the API exposes them as

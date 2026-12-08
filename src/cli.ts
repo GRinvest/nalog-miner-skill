@@ -1023,7 +1023,35 @@ async function runSchema(args: Args): Promise<number> {
     });
     return EXIT.ok;
   }
-  throw new UsageError("use: nalog schema journal | nalog schema power | nalog schema tariff");
+  if (resource === "equipment") {
+    out({
+      resource: "equipment",
+      fields: [
+        { field: "name", type: "string", required: ["always"], note: "уникально в кабинете без учёта регистра; в отчёт ФНС не идёт" },
+        { field: "kind", type: "asic | gpu_rig | pc_gpu | pc_cpu | other", required: ["always"], note: "в отчёт ФНС не идёт" },
+        { field: "brand", type: "string", required: ["always"], note: "идёт в отчёт ФНС" },
+        { field: "model", type: "string", required: ["always"], note: "идёт в отчёт ФНС" },
+        { field: "powerW", type: "integer 1..100000", required: ["always"], note: "паспортная мощность, идёт в отчёт ФНС; расход электричества считается по счётчикам" },
+        { field: "serial", type: "string", required: ["always"], note: "уникален в кабинете; идёт в отчёт ФНС всегда" },
+        { field: "locationId", type: "integer | null", required: [], note: "id из `nalog list locations`; смена действует со следующего месяца" },
+        { field: "note", type: "string", required: [], note: "в отчёт ФНС не идёт" },
+      ],
+      hint: "часы работы не передаются: их выводит сервер из показаний счётчиков",
+    });
+    return EXIT.ok;
+  }
+  if (resource === "location" || resource === "locations") {
+    out({
+      resource: "location",
+      fields: [
+        { field: "name", type: "string", required: ["always"], note: "уникально в кабинете без учёта регистра" },
+        { field: "address", type: "string", required: [], note: "подставляется в счётчик; руками в счётчике не вводится" },
+      ],
+      hint: "удалить локацию можно, только пока на неё не ссылаются счётчики или оборудование; иначе — архив",
+    });
+    return EXIT.ok;
+  }
+  throw new UsageError("use: nalog schema journal | nalog schema power | nalog schema tariff | nalog schema equipment | nalog schema locations");
 }
 
 /** power readings are strings on the server; numbers are accepted here and stringified. */
