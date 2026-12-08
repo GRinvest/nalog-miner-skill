@@ -4,7 +4,7 @@ description: >-
   Mining accounting in Crypto Accounting (https://nalogminer.ru): mining payouts
   and fiat withdrawals, electricity meter readings. Use when the human says they
   mined, withdrew to rubles, or wants meter readings recorded. Exchange and service integrations live in integrations/ (section 9).
-api_version: "2.4.0"
+api_version: "2.5.0"
 repository: https://github.com/GRinvest/nalog-miner-skill
 ---
 
@@ -168,6 +168,7 @@ nalog list pools
 nalog list services                   # exchanges, wallets
 nalog list wallets                    # id + address + asset + service
 nalog list banks
+nalog list equipment                                # mining devices (FNS equipment block), read-only
 nalog list meters                     # meter id + name + number
 nalog tariffs                         # grid in force (also caches it for --dry-run)
 nalog list power --query year=<current>
@@ -315,6 +316,26 @@ All ids come from the step 0 directories, never from memory.
   `nalog ankr` commands use `eth_getLogs` with block ranges and are not affected.
 - `exit 2` is validation or a business rule, not the network. Retrying is pointless.
 
+### Equipment (FNS equipment block, stage 1)
+
+`nalog list equipment` reads the device catalog: one card per physical unit with
+`name`, `kind` (`asic` / `gpu_rig` / `gpu` / `cpu` / `other`), `brand`, `model`,
+`powerW`, `serial`, `location`, `note`, `archivedOn`.
+
+`serial` is mandatory and unique per account: the FNS report always requires a
+factory number. If a device has none, use the motherboard serial or your own
+marking such as `RIG-001`. `name` is unique case-insensitively. `powerW` must be
+a positive integer in watts, not kilowatts.
+
+Create / edit / archive / restore / delete live in the cabinet
+(Settings → Dictionaries → Equipment); the API exposes them as
+`POST /equipment`, `PUT|DELETE /equipment/{id}`, `POST /equipment/{id}/archive`
+and `/restore` if an agent must write.
+
+Archived devices are never deleted: they must stay for past FNS reports.
+Deletion is allowed only while the device has no usage — stage 2 adds hours,
+stage 3 adds "already in a filed report".
+
 ## Prohibitions
 
 - Do not take data from past sessions' memory.
@@ -355,6 +376,7 @@ If the coin/pool/wallet is missing from the catalog, create it: `nalog add asset
 
 ```bash
 nalog list banks
+nalog list equipment                                # mining devices (FNS equipment block), read-only
 nalog add journal --json '{
   "opDate":"2026-12-01","type":"fiat","assetId":2,"quantity":"37.85",
   "rubReceived":"3155.86","fromServiceId":13,"toBankId":1

@@ -1703,6 +1703,261 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/equipment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Оборудование: список (СвОборуд для отчёта ФНС) */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                    offset?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Успех */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EquipmentList"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Оборудование: создать */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["EquipmentDraft"];
+                };
+            };
+            responses: {
+                /** @description Успех */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IdResult"];
+                    };
+                };
+                /** @description Дубль названия или заводского номера */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: {
+                                /** @description Текст для человека */
+                                message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/equipment/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Оборудование: изменить */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Id записи в вашем кабинете */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["EquipmentDraft"];
+                };
+            };
+            responses: {
+                /** @description Успех */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IdResult"];
+                    };
+                };
+                /** @description Не найдено */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: {
+                                /** @description Текст для человека */
+                                message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Оборудование: удалить (только если нигде не использовалось) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Id записи в вашем кабинете */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Успех */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OkResult"];
+                    };
+                };
+                /** @description Устройство использовалось — только архив */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: {
+                                /** @description Текст для человека */
+                                message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/equipment/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Оборудование: скрыть в архив */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Id записи в вашем кабинете */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Успех */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OkResult"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/equipment/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Оборудование: вернуть из архива */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Id записи в вашем кабинете */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Успех */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OkResult"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/meters/{id}/attachments": {
         parameters: {
             query?: never;
@@ -2809,6 +3064,53 @@ export interface components {
         };
         MeterList: {
             items?: components["schemas"]["Meter"][];
+            /** @description Всего записей, без учёта limit/offset */
+            total?: number;
+            limit?: number;
+            offset?: number;
+        };
+        Equipment: {
+            id?: number;
+            /** @description Название устройства в кабинете, уникально без учёта регистра */
+            name?: string;
+            /** @enum {string} */
+            kind?: "asic" | "gpu_rig" | "gpu" | "cpu" | "other";
+            /** @description Производитель или «Самосбор» */
+            brand?: string;
+            model?: string;
+            /** @description Потребление в ваттах */
+            powerW?: number;
+            /** @description Заводской номер, попадает в отчёт ФНС, уникален в кабинете */
+            serial?: string;
+            location?: string;
+            note?: string;
+            /** Format: date */
+            archivedOn?: string | null;
+        };
+        /**
+         * @example {
+         *       "name": "Риг №1",
+         *       "kind": "gpu_rig",
+         *       "brand": "Самосбор",
+         *       "model": "6×RTX 3070",
+         *       "powerW": 780,
+         *       "serial": "RIG-001",
+         *       "location": "Гараж"
+         *     }
+         */
+        EquipmentDraft: {
+            name: string;
+            /** @enum {string} */
+            kind: "asic" | "gpu_rig" | "gpu" | "cpu" | "other";
+            brand: string;
+            model: string;
+            powerW: number;
+            serial: string;
+            location?: string;
+            note?: string;
+        };
+        EquipmentList: {
+            items?: components["schemas"]["Equipment"][];
             /** @description Всего записей, без учёта limit/offset */
             total?: number;
             limit?: number;
