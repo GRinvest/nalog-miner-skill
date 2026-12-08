@@ -4,7 +4,7 @@ description: >-
   Mining accounting in Crypto Accounting (https://nalogminer.ru): mining payouts
   and fiat withdrawals, electricity meter readings. Use when the human says they
   mined, withdrew to rubles, or wants meter readings recorded. Exchange and service integrations live in integrations/ (section 9).
-api_version: "2.6.0"
+api_version: "2.8.0"
 repository: https://github.com/GRinvest/nalog-miner-skill
 ---
 
@@ -345,6 +345,22 @@ and `/restore` if an agent must write.
 Archived devices are never deleted: they must stay for past FNS reports.
 Deletion is allowed only while the device has no usage — stage 2 adds hours,
 stage 3 adds "already in a filed report".
+
+### Equipment hours (FNS equipment block, stage 2)
+
+Hours are never stored and never entered by hand — they are derived from meter readings:
+
+- a location groups meters and equipment; a meter takes its address from its location;
+- equipment carries `locationId`; the binding is versioned by month, so a location change
+  applies from the next month and past months keep the old location;
+- `GET /equipment/month?year=Y&month=M` returns, per location: miner kWh, total watts,
+  hours (decimal), `hoursInt` (1..744 for the report) and `hoursOutOfRange`, plus per-device
+  kWh split proportionally to watts. All devices of one location share the same hours;
+- warnings name the location: kWh but no equipment, equipment but no kWh, hours out of
+  1..744, equipment with no location;
+- `nalog list locations`; `nalog list equipment` for the catalogue.
+
+Do not derive the FNS `ОбъемЭнерг` from `power_w × hours`: it is the mining kWh of the meters.
 
 ## Prohibitions
 

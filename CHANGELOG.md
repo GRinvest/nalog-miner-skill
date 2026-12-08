@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.9.18 — locations and equipment hours (API 2.8.0)
+
+Locations are a catalogue: name + address, archive/restore, delete refused while meters or
+equipment reference them. A meter takes its address from its location; moving a meter that
+already has readings is refused. Equipment gets `locationId`, versioned by month: a change
+applies from the next month, past months keep the old location.
+
+Hours are never stored. `GET /equipment/month?year&month` derives them from the location's
+mining kWh and the passport watts of the devices active in that month; kWh are split
+proportionally, rounding drift absorbed by the last device. All devices of a location show
+the same hours — that is the consequence of proportional split. FNS wants an integer 1..744.
+
+`nalog list locations` is available; the equipment page is at `/app/equipment`.
+
+
 ## 1.9.17 — equipment: FNS hints, five kinds, GPU brand/model base
 
 Every field of the equipment card now says whether it lands in the FNS report.
