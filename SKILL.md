@@ -4,7 +4,7 @@ description: >-
   Mining accounting in Crypto Accounting (https://nalogminer.ru): mining payouts
   and fiat withdrawals, electricity meter readings. Use when the human says they
   mined, withdrew to rubles, or wants meter readings recorded. Exchange and service integrations live in integrations/ (section 9).
-api_version: "2.5.0"
+api_version: "2.6.0"
 repository: https://github.com/GRinvest/nalog-miner-skill
 ---
 
@@ -319,8 +319,18 @@ All ids come from the step 0 directories, never from memory.
 ### Equipment (FNS equipment block, stage 1)
 
 `nalog list equipment` reads the device catalog: one card per physical unit with
-`name`, `kind` (`asic` / `gpu_rig` / `gpu` / `cpu` / `other`), `brand`, `model`,
-`powerW`, `serial`, `location`, `note`, `archivedOn`.
+`name`, `kind`, `brand`, `model`, `powerW`, `serial`, `location`, `note`,
+`archivedOn`.
+
+`kind` is one of `asic`, `gpu_rig` (rig with more than one card), `pc_gpu`
+(desktop with a single card), `pc_cpu` (desktop without a card, CPU mining),
+`other`.
+
+For the GPU kinds (`gpu_rig`, `pc_gpu`) `brand` is a list — Nvidia, AMD, Intel,
+Другое — and `model` comes from a per-vendor base (Nvidia GTX 10xx / RTX 16xx
+to 50xx and CMP, AMD RX/Vega, Intel Arc). For every other kind `brand` and
+`model` are free text. The base is a cabinet convenience only: the API stores
+whatever string is sent.
 
 `serial` is mandatory and unique per account: the FNS report always requires a
 factory number. If a device has none, use the motherboard serial or your own

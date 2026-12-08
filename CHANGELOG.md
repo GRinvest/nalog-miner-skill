@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.17 — equipment: FNS hints, five kinds, GPU brand/model base
+
+Every field of the equipment card now says whether it lands in the FNS report.
+Device kinds split into five: `asic`, `gpu_rig`, `pc_gpu`, `pc_cpu`, `other`.
+For the GPU kinds brand and model are picked from a base (Nvidia 10xx–50xx +
+CMP, AMD RX/Vega, Intel Arc) instead of typing them. Contract 2.6.0.
+
 ## 1.9.15 — pipeline steps 5-11: price resolver, dedup, gate, write, verify, traps
 
 The pipeline section grew from six steps to eleven plus a prohibition list, so an agent
