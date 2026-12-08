@@ -21,7 +21,7 @@ test("version returns JSON with the contract version", () => {
   const r = run(["version"]);
   assert.equal(r.status, 0);
   const body = JSON.parse(r.stdout);
-  assert.equal(body.api, "2.8.1");
+  assert.equal(body.api, "2.8.2");
   assert.ok(body.cliPackage);
 });
 

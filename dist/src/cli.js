@@ -957,6 +957,7 @@ async function runSchema(args) {
                 { field: "powerW", type: "integer 1..100000", required: ["always"], note: "паспортная мощность, идёт в отчёт ФНС; расход электричества считается по счётчикам" },
                 { field: "serial", type: "string", required: ["always"], note: "уникален в кабинете; идёт в отчёт ФНС всегда" },
                 { field: "locationId", type: "integer | null", required: [], note: "id из `nalog list locations`; смена действует со следующего месяца" },
+                { field: "activeFrom", type: "string YYYY-MM", required: [], note: "с какого месяца устройство считается; по умолчанию текущий. В отчёт ФНС не идёт" },
                 { field: "note", type: "string", required: [], note: "в отчёт ФНС не идёт" },
             ],
             hint: "часы работы не передаются: их выводит сервер из показаний счётчиков",

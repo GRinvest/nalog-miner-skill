@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.20 — equipment `activeFrom`, contract 2.8.2
+
+`nalog schema equipment` now lists `activeFrom` (the month a device starts counting; defaults to the current month). Contract snapshot 2.8.2: `Equipment.activeFrom` and `EquipmentDraft.activeFrom`; `createdOn` no longer means "counts from".
+
 ## 1.9.19 — schema equipment/locations, contract 2.8.1
 
 `nalog schema equipment` and `nalog schema locations` list the fields with the

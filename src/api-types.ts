@@ -1448,6 +1448,261 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Локации: список */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                    offset?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Успех */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LocationList"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Локации: создать */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LocationDraft"];
+                };
+            };
+            responses: {
+                /** @description Успех */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IdResult"];
+                    };
+                };
+                /** @description Дубль названия */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: {
+                                /** @description Текст для человека */
+                                message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/locations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Локации: изменить */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Id записи в вашем кабинете */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LocationDraft"];
+                };
+            };
+            responses: {
+                /** @description Успех */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IdResult"];
+                    };
+                };
+                /** @description Не найдено */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: {
+                                /** @description Текст для человека */
+                                message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Локации: удалить (только если на неё никто не ссылается) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Id записи в вашем кабинете */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Успех */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OkResult"];
+                    };
+                };
+                /** @description На локацию ссылаются счётчики или оборудование */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: {
+                                /** @description Текст для человека */
+                                message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/locations/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Локации: скрыть в архив */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Id записи в вашем кабинете */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Успех */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OkResult"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/locations/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Локации: вернуть из архива */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Id записи в вашем кабинете */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Успех */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OkResult"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/meters": {
         parameters: {
             query?: never;
@@ -2784,6 +3039,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/equipment/month": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Оборудование: часы работы и кВт·ч по месяцам
+         * @description Часы не хранятся: считаются из майнерских кВт·ч локации и паспортных ватт активного оборудования. Всё оборудование одной локации работает одинаковое число часов.
+         */
+        get: {
+            parameters: {
+                query: {
+                    year: number;
+                    month: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Оборудование по локациям с часами и кВт·ч */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Укажите year и month */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: {
+                                /** @description Текст для человека */
+                                message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/openapi.json": {
         parameters: {
             query?: never;
@@ -3049,18 +3360,47 @@ export interface components {
             /** Format: date */
             archivedOn?: string | null;
         };
+        Location: {
+            id?: number;
+            /** @description Название локации, уникально без учёта регистра */
+            name?: string;
+            /** @description Адрес площадки; подставляется в счётчик */
+            address?: string;
+            /** Format: date */
+            archivedOn?: string | null;
+        };
         /**
          * @example {
          *       "name": "Дом",
+         *       "address": "Урицкого 16, с. Бобровка"
+         *     }
+         */
+        LocationDraft: {
+            name: string;
+            address?: string;
+        };
+        LocationList: {
+            items?: components["schemas"]["Location"][];
+            /** @description Всего записей, без учёта limit/offset */
+            total?: number;
+            limit?: number;
+            offset?: number;
+        };
+        /**
+         * @example {
+         *       "name": "Дом Фаза 1",
          *       "number": "0000001",
-         *       "address": "Новосибирск"
+         *       "locationId": 1
          *     }
          */
         MeterDraft: {
             name: string;
             /** @description Заводской номер, уникален в кабинете */
             number: string;
+            /** @description Заполняется сервером из локации */
             address?: string;
+            /** @description Локация; адрес счётчика берётся из неё */
+            locationId?: number | null;
         };
         MeterList: {
             items?: components["schemas"]["Meter"][];
@@ -3074,7 +3414,7 @@ export interface components {
             /** @description Название устройства в кабинете, уникально без учёта регистра */
             name?: string;
             /** @enum {string} */
-            kind?: "asic" | "gpu_rig" | "gpu" | "cpu" | "other";
+            kind?: "asic" | "gpu_rig" | "pc_gpu" | "pc_cpu" | "other";
             /** @description Производитель или «Самосбор» */
             brand?: string;
             model?: string;
@@ -3082,8 +3422,19 @@ export interface components {
             powerW?: number;
             /** @description Заводской номер, попадает в отчёт ФНС, уникален в кабинете */
             serial?: string;
-            location?: string;
+            /** @description Локация из справочника; null — без локации */
+            locationId?: number | null;
             note?: string;
+            /**
+             * Format: date
+             * @description Первый месяц участия (1-е число), редактируется; по умолчанию месяц добавления
+             */
+            activeFrom?: string;
+            /**
+             * Format: date
+             * @description Дата добавления
+             */
+            createdOn?: string;
             /** Format: date */
             archivedOn?: string | null;
         };
@@ -3095,19 +3446,22 @@ export interface components {
          *       "model": "6×RTX 3070",
          *       "powerW": 780,
          *       "serial": "RIG-001",
-         *       "location": "Гараж"
+         *       "locationId": null
          *     }
          */
         EquipmentDraft: {
             name: string;
             /** @enum {string} */
-            kind: "asic" | "gpu_rig" | "gpu" | "cpu" | "other";
+            kind: "asic" | "gpu_rig" | "pc_gpu" | "pc_cpu" | "other";
             brand: string;
             model: string;
             powerW: number;
             serial: string;
-            location?: string;
             note?: string;
+            /** @description Локация; замена свободного текста location */
+            locationId?: number | null;
+            /** @description YYYY-MM или YYYY-MM-DD; по умолчанию текущий месяц */
+            activeFrom?: string;
         };
         EquipmentList: {
             items?: components["schemas"]["Equipment"][];
