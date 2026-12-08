@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.9.21 — lockedMonths, contract 2.8.3
+
+Equipment read model exposes `lockedMonths` — closed periods the device actually
+took part in. While it is non-empty the cabinet disables `activeFrom` and says
+why; the API refuses a backdated change into a closed period. `nalog schema
+equipment` now lists the field. Equipment page stays quiet about missing
+readings until the 27th of the current month (readings are entered 23–27).
+
+
+
 ## 1.9.20 — equipment `activeFrom`, contract 2.8.2
 
 `nalog schema equipment` now lists `activeFrom` (the month a device starts counting; defaults to the current month). Contract snapshot 2.8.2: `Equipment.activeFrom` and `EquipmentDraft.activeFrom`; `createdOn` no longer means "counts from".

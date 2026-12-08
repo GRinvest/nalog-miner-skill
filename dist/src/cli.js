@@ -958,6 +958,7 @@ async function runSchema(args) {
                 { field: "serial", type: "string", required: ["always"], note: "уникален в кабинете; идёт в отчёт ФНС всегда" },
                 { field: "locationId", type: "integer | null", required: [], note: "id из `nalog list locations`; смена действует со следующего месяца" },
                 { field: "activeFrom", type: "string YYYY-MM", required: [], note: "с какого месяца устройство считается; по умолчанию текущий. В отчёт ФНС не идёт" },
+                { field: "lockedMonths", type: "string[] MM.YYYY", required: [], note: "только чтение: месяцы сданных отчётов, где устройство участвовало; при непустом activeFrom менять нельзя" },
                 { field: "note", type: "string", required: [], note: "в отчёт ФНС не идёт" },
             ],
             hint: "часы работы не передаются: их выводит сервер из показаний счётчиков",
