@@ -1,3 +1,11 @@
+## 1.9.24 — hashrate preset applied to a whole model
+
+`nalog add equipment-algorithms` accepts `applyToModel: true`: the preset is
+written to every non-archived device with the same brand and model (case-
+insensitive), in one request, with a single closed-period check across all of
+them. A later call without the flag rewrites only that one device, so a single
+card can still be overridden. Contract 2.11.0.
+
 # Changelog
 
 ## 1.9.21 — lockedMonths, contract 2.8.3

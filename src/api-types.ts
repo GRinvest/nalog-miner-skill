@@ -2037,17 +2037,20 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/equipment-assets": {
+    "/algorithms": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Привязки «устройство + монета» с хешрейтом */
+        /** Алгоритмы: список */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    limit?: number;
+                    offset?: number;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -2060,13 +2063,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["EquipmentAssetList"];
+                        "application/json": components["schemas"]["AlgorithmList"];
                     };
                 };
             };
         };
         put?: never;
-        /** Привязать устройство к монете с хешрейтом */
+        /** Алгоритмы: создать */
         post: {
             parameters: {
                 query?: never;
@@ -2076,7 +2079,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["EquipmentAssetDraft"];
+                    "application/json": components["schemas"]["AlgorithmDraft"];
                 };
             };
             responses: {
@@ -2089,7 +2092,7 @@ export interface paths {
                         "application/json": components["schemas"]["IdResult"];
                     };
                 };
-                /** @description Дубль привязки или закрытый период */
+                /** @description Дубль названия */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -2113,7 +2116,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/equipment-assets/{id}": {
+    "/algorithms/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2121,7 +2124,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Изменить привязку или хешрейт */
+        /** Алгоритмы: изменить */
         put: {
             parameters: {
                 query?: never;
@@ -2134,7 +2137,181 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["EquipmentAssetDraft"];
+                    "application/json": components["schemas"]["AlgorithmDraft"];
+                };
+            };
+            responses: {
+                /** @description Успех */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IdResult"];
+                    };
+                };
+                /** @description Не найдено */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: {
+                                /** @description Текст для человека */
+                                message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Алгоритмы: удалить (только если не указан у монет и в пресетах) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Id записи в вашем кабинете */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Успех */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OkResult"];
+                    };
+                };
+                /** @description Алгоритм используется */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: {
+                                /** @description Текст для человека */
+                                message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/equipment-algorithms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Пресеты «устройство × алгоритм» с хешрейтом */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Успех */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EquipmentAlgorithmList"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Задать хешрейт устройства на алгоритме */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["EquipmentAlgorithmDraft"];
+                };
+            };
+            responses: {
+                /** @description Успех */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IdResult"];
+                    };
+                };
+                /** @description Дубль пресета или закрытый период */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: {
+                                /** @description Текст для человека */
+                                message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/equipment-algorithms/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Изменить пресет или хешрейт */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Id записи в вашем кабинете */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["EquipmentAlgorithmDraft"];
                 };
             };
             responses: {
@@ -2166,7 +2343,7 @@ export interface paths {
             };
         };
         post?: never;
-        /** Снять привязку */
+        /** Удалить пресет */
         delete: {
             parameters: {
                 query?: never;
@@ -3411,6 +3588,10 @@ export interface components {
             txid?: string;
             /** @description Адрес, с которого пришли монеты (АдрИдентифПул). Только у добычи; принадлежит транзакции, а не пулу */
             fromAddress?: string | null;
+            /** @description Железо, которым заработаны монеты (mining) */
+            equipmentIds?: number[];
+            /** @description Монета добычи; null — добыто то же, что пришло */
+            miningAssetId?: number | null;
             comment?: string;
         };
         Asset: {
@@ -3422,6 +3603,8 @@ export interface components {
             forMining?: boolean;
             /** @description Монета предлагается в форме вывода в рубли */
             forFiat?: boolean;
+            /** @description Алгоритм монеты из справочника; null — ещё не задан */
+            algorithmId?: number | null;
         };
         /**
          * @example {
@@ -3438,28 +3621,54 @@ export interface components {
             forMining?: boolean;
             /** @description По умолчанию true */
             forFiat?: boolean;
+            /** @description Алгоритм монеты; можно не указывать */
+            algorithmId?: number | null;
         };
-        EquipmentAsset: {
+        Algorithm: {
             id?: number;
-            equipmentId?: number;
-            assetId?: number;
-            /** @description Хешрейт в H/s, строкой */
-            hashrateHs?: string;
+            /** @description Kawpow, RandomX и прочие */
+            name?: string;
             /** Format: date */
             createdOn?: string;
         };
-        EquipmentAssetList: {
-            items?: components["schemas"]["EquipmentAsset"][];
+        AlgorithmList: {
+            items?: components["schemas"]["Algorithm"][];
             /** @description Всего записей, без учёта limit/offset */
             total?: number;
             limit?: number;
             offset?: number;
         };
-        EquipmentAssetDraft: {
+        /**
+         * @example {
+         *       "name": "Kawpow"
+         *     }
+         */
+        AlgorithmDraft: {
+            name: string;
+        };
+        EquipmentAlgorithm: {
+            id?: number;
+            equipmentId?: number;
+            algorithmId?: number;
+            /** @description Хешрейт в H/s, строкой */
+            hashrateHs?: string;
+            /** Format: date */
+            createdOn?: string;
+        };
+        EquipmentAlgorithmList: {
+            items?: components["schemas"]["EquipmentAlgorithm"][];
+            /** @description Всего записей, без учёта limit/offset */
+            total?: number;
+            limit?: number;
+            offset?: number;
+        };
+        EquipmentAlgorithmDraft: {
             equipmentId: number;
-            assetId: number;
+            algorithmId: number;
             /** @description Хешрейт в H/s: 1 Th/s = '1000000000000' */
             hashrateHs: string;
+            /** @description Записать тот же хешрейт всем неархивным устройствам с той же маркой и моделью. Точечная правка потом остаётся возможной. */
+            applyToModel?: boolean;
         };
         AssetList: {
             items?: components["schemas"]["Asset"][];
@@ -3525,18 +3734,33 @@ export interface components {
             serviceId?: number;
             assetId?: number;
             address?: string;
+            /**
+             * @description Кошелёк добычи: пул или соло
+             * @enum {string}
+             */
+            kind?: "pool" | "solo";
+            /** @description Железо по умолчанию для сделок с этого кошелька */
+            equipmentIds?: number[];
         };
         /**
          * @example {
          *       "serviceId": 1,
          *       "assetId": 1,
-         *       "address": "адрес-кошелька"
+         *       "address": "адрес-кошелька",
+         *       "kind": "pool",
+         *       "equipmentIds": []
          *     }
          */
         WalletDraft: {
             serviceId: number;
             assetId: number;
             address: string;
+            /**
+             * @description По умолчанию pool
+             * @enum {string}
+             */
+            kind?: "pool" | "solo";
+            equipmentIds?: number[];
         };
         WalletList: {
             items?: components["schemas"]["Wallet"][];
