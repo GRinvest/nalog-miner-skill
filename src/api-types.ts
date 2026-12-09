@@ -3686,12 +3686,24 @@ export interface components {
             /** @description Алгоритм, на котором пул платит эту монету */
             algorithmId: number;
         };
+        PoolAddress: {
+            id?: number;
+            poolId?: number;
+            assetId?: number;
+            /** @description Адрес выплат пула по этой монете */
+            address?: string;
+            note?: string;
+            /** @description Адрес уже стоит в сделках: удалять нельзя, в интерфейсе показан серым */
+            usedInDeals?: boolean;
+        };
         Pool: {
             id?: number;
             name?: string;
             url?: string;
             /** @description Монеты пула с алгоритмами */
             assets?: components["schemas"]["PoolAsset"][];
+            /** @description Адреса выплат пула по монетам */
+            addresses?: components["schemas"]["PoolAddress"][];
         };
         /**
          * @example {
@@ -3702,6 +3714,13 @@ export interface components {
          *           "assetId": 1,
          *           "algorithmId": 1
          *         }
+         *       ],
+         *       "addresses": [
+         *         {
+         *           "assetId": 1,
+         *           "address": "bc1qexample",
+         *           "note": "основной"
+         *         }
          *       ]
          *     }
          */
@@ -3711,6 +3730,12 @@ export interface components {
             url?: string;
             /** @description Монеты пула с алгоритмами. Если поле не передано при правке, список сохраняется. */
             assets?: components["schemas"]["PoolAsset"][];
+            /** @description Адреса выплат пула по монетам. Не передано — список сохраняется; пустой массив — очистить. Адрес, который уже стоит в сделках, удалить нельзя. */
+            addresses?: {
+                assetId: number;
+                address: string;
+                note?: string;
+            }[];
         };
         PoolList: {
             items?: components["schemas"]["Pool"][];

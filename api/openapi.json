@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Крипто Бухгалтерия — API для агентов",
-    "version": "2.13.0",
+    "version": "2.14.0",
     "description": "API на повседневные действия майнера: сделки, монеты, кошельки, сервисы, показания электроэнергии. Отчёты и настройки делает человек в кабинете. Все правила те же, что у веб-формы: нельзя списать больше, чем есть; у добычи обязателен курс ЦБ; продажа за рубли требует фактически полученную сумму. Авторизация — только заголовком с ключом (cookie не используются). Ключ выдаётся в кабинете: Настройки → API. Лимит 120 запросов/мин на ключ. Повторяйте запись с тем же Idempotency-Key — дубль не создастся. Вложения (PDF, фото, видео; до 10 МБ, до 5 на запись) — только у показаний счётчика и продажи за рубли: это доказательство связи с реальным миром. Лог действий ведётся только у счётчиков."
   },
   "servers": [
@@ -532,6 +532,31 @@
           }
         }
       },
+      "PoolAddress": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "poolId": {
+            "type": "integer"
+          },
+          "assetId": {
+            "type": "integer"
+          },
+          "address": {
+            "type": "string",
+            "description": "Адрес выплат пула по этой монете"
+          },
+          "note": {
+            "type": "string"
+          },
+          "usedInDeals": {
+            "type": "boolean",
+            "description": "Адрес уже стоит в сделках: удалять нельзя, в интерфейсе показан серым"
+          }
+        }
+      },
       "Pool": {
         "type": "object",
         "properties": {
@@ -549,6 +574,13 @@
             "description": "Монеты пула с алгоритмами",
             "items": {
               "$ref": "#/components/schemas/PoolAsset"
+            }
+          },
+          "addresses": {
+            "type": "array",
+            "description": "Адреса выплат пула по монетам",
+            "items": {
+              "$ref": "#/components/schemas/PoolAddress"
             }
           }
         }
@@ -574,6 +606,30 @@
             "items": {
               "$ref": "#/components/schemas/PoolAsset"
             }
+          },
+          "addresses": {
+            "type": "array",
+            "description": "Адреса выплат пула по монетам. Не передано — список сохраняется; пустой массив — очистить. Адрес, который уже стоит в сделках, удалить нельзя.",
+            "items": {
+              "type": "object",
+              "required": [
+                "assetId",
+                "address"
+              ],
+              "properties": {
+                "assetId": {
+                  "type": "integer"
+                },
+                "address": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "note": {
+                  "type": "string",
+                  "maxLength": 120
+                }
+              }
+            }
           }
         },
         "example": {
@@ -583,6 +639,13 @@
             {
               "assetId": 1,
               "algorithmId": 1
+            }
+          ],
+          "addresses": [
+            {
+              "assetId": 1,
+              "address": "bc1qexample",
+              "note": "основной"
             }
           ]
         }

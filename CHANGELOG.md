@@ -1,3 +1,10 @@
+## 1.9.27 — pool payout addresses, contract 2.14.0
+
+- `Pool.addresses` — payout addresses per coin: `{id, poolId, assetId, address, note, usedInDeals}`.
+- `PoolDraft.addresses` takes `{assetId, address, note}`. Omitted on update keeps the list, `[]` clears it.
+- An address already used in a deal (`journal.fromAddress`) cannot be removed — the server refuses and names it; the form shows it greyed as «занят».
+- Contract snapshot regenerated to 2.14.0.
+
 ## 1.9.26 — pools carry coins with an algorithm, wallets point at a pool
 
 - `Pool.assets` is a list of `{assetId, algorithmId}` pairs; omitted on update keeps the list, `[]` clears it.
