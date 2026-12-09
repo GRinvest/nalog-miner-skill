@@ -1,3 +1,13 @@
+## 1.9.25 — coin algorithms as a list, algorithm on a deal (contract 2.12.0)
+
+- `assets.algorithmIds` replaces the single `algorithmId`: one coin can be mined
+  on several algorithms, one algorithm hosts several coins.
+- An algorithm is required when `forMining` is true and unnecessary for
+  withdrawal-only coins.
+- `journal.algorithmId` names the algorithm of that payout; hours are split by
+  the mining coin and the algorithm, so one coin on two algorithms gives two
+  records with their own hashrate.
+
 ## 1.9.24 — hashrate preset applied to a whole model
 
 `nalog add equipment-algorithms` accepts `applyToModel: true`: the preset is

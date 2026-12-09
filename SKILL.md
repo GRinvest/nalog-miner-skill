@@ -4,7 +4,7 @@ description: >-
   Mining accounting in Crypto Accounting (https://nalogminer.ru): mining payouts
   and fiat withdrawals, electricity meter readings. Use when the human says they
   mined, withdrew to rubles, or wants meter readings recorded. Exchange and service integrations live in integrations/ (section 9).
-api_version: "2.11.0"
+api_version: "2.12.0"
 repository: https://github.com/GRinvest/nalog-miner-skill
 ---
 
@@ -366,6 +366,28 @@ Hours are never stored and never entered by hand — they are derived from meter
 - `nalog list locations`; `nalog list equipment` for the catalogue.
 
 Do not derive the FNS `ОбъемЭнерг` from `power_w × hours`: it is the mining kWh of the meters.
+
+### Coin algorithms and the algorithm of a deal (contract 2.12.0)
+
+An algorithm is its own catalogue (`nalog list algorithms`), not a field of
+equipment: one card gives the same hashrate for every coin on the same
+algorithm. Hashrate lives on a preset "equipment x algorithm".
+
+A coin carries a **list** of algorithms (`algorithmIds`), because one coin can
+be mined on several algorithms and one algorithm hosts several coins.
+
+- `forMining: true` requires at least one algorithm: without it the equipment
+  hashrate cannot be matched and the FNS hours cannot be split. The server
+  refuses with a plain message.
+- A coin used only for withdrawal (`forFiat: true, forMining: false`) needs no
+  algorithm at all.
+- Editing a coin replaces the whole list, so send every id you want kept.
+
+A deal may name `algorithmId` — the algorithm this payout was mined on. Send it
+only when the coin has more than one algorithm; `null` means "the single
+algorithm of the coin". Hours are split by the **mining** coin of the deal, and
+the same coin on two algorithms produces two separate records with their own
+hashrate.
 
 ## Prohibitions
 
