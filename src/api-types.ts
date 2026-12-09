@@ -3535,6 +3535,8 @@ export interface components {
             txid?: string | null;
             /** @description Адрес отправителя монет; только у добычи */
             fromAddress?: string | null;
+            /** @description Алгоритм добычи в этой сделке; null — единственный у монеты */
+            algorithmId?: number | null;
             comment?: string;
         };
         JournalList: {
@@ -3592,6 +3594,8 @@ export interface components {
             equipmentIds?: number[];
             /** @description Монета добычи; null — добыто то же, что пришло */
             miningAssetId?: number | null;
+            /** @description Алгоритм этой сделки; null — у монеты один алгоритм */
+            algorithmId?: number | null;
             comment?: string;
         };
         Asset: {
@@ -3603,8 +3607,8 @@ export interface components {
             forMining?: boolean;
             /** @description Монета предлагается в форме вывода в рубли */
             forFiat?: boolean;
-            /** @description Алгоритм монеты из справочника; null — ещё не задан */
-            algorithmId?: number | null;
+            /** @description Алгоритмы, на которых добывается монета. Список: одна монета может добываться на нескольких, на одном алгоритме живёт несколько монет. Пусто у монеты только для вывода */
+            algorithmIds?: number[];
         };
         /**
          * @example {
@@ -3621,8 +3625,8 @@ export interface components {
             forMining?: boolean;
             /** @description По умолчанию true */
             forFiat?: boolean;
-            /** @description Алгоритм монеты; можно не указывать */
-            algorithmId?: number | null;
+            /** @description Алгоритмы монеты. Обязателен хотя бы один, если forMining; для вывода не нужен */
+            algorithmIds?: number[];
         };
         Algorithm: {
             id?: number;
@@ -3677,20 +3681,36 @@ export interface components {
             limit?: number;
             offset?: number;
         };
+        PoolAsset: {
+            assetId: number;
+            /** @description Алгоритм, на котором пул платит эту монету */
+            algorithmId: number;
+        };
         Pool: {
             id?: number;
             name?: string;
             url?: string;
+            /** @description Монеты пула с алгоритмами */
+            assets?: components["schemas"]["PoolAsset"][];
         };
         /**
          * @example {
          *       "name": "Основной пул",
-         *       "url": "stratum+tcp://pool.example:3333"
+         *       "url": "stratum+tcp://pool.example:3333",
+         *       "assets": [
+         *         {
+         *           "assetId": 1,
+         *           "algorithmId": 1
+         *         }
+         *       ]
          *     }
          */
         PoolDraft: {
+            id?: number;
             name: string;
             url?: string;
+            /** @description Монеты пула с алгоритмами. Если поле не передано при правке, список сохраняется. */
+            assets?: components["schemas"]["PoolAsset"][];
         };
         PoolList: {
             items?: components["schemas"]["Pool"][];
@@ -3741,6 +3761,8 @@ export interface components {
             kind?: "pool" | "solo";
             /** @description Железо по умолчанию для сделок с этого кошелька */
             equipmentIds?: number[];
+            /** @description Пул, на котором открыт кошелёк. null у биржи и соло */
+            poolId?: number | null;
         };
         /**
          * @example {
@@ -3748,7 +3770,8 @@ export interface components {
          *       "assetId": 1,
          *       "address": "адрес-кошелька",
          *       "kind": "pool",
-         *       "equipmentIds": []
+         *       "equipmentIds": [],
+         *       "poolId": null
          *     }
          */
         WalletDraft: {
@@ -3761,6 +3784,8 @@ export interface components {
              */
             kind?: "pool" | "solo";
             equipmentIds?: number[];
+            /** @description Пул, на котором открыт кошелёк. Если поле не передано при правке, значение сохраняется */
+            poolId?: number | null;
         };
         WalletList: {
             items?: components["schemas"]["Wallet"][];

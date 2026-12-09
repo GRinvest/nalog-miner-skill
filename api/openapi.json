@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Крипто Бухгалтерия — API для агентов",
-    "version": "2.12.0",
+    "version": "2.13.0",
     "description": "API на повседневные действия майнера: сделки, монеты, кошельки, сервисы, показания электроэнергии. Отчёты и настройки делает человек в кабинете. Все правила те же, что у веб-формы: нельзя списать больше, чем есть; у добычи обязателен курс ЦБ; продажа за рубли требует фактически полученную сумму. Авторизация — только заголовком с ключом (cookie не используются). Ключ выдаётся в кабинете: Настройки → API. Лимит 120 запросов/мин на ключ. Повторяйте запись с тем же Idempotency-Key — дубль не создастся. Вложения (PDF, фото, видео; до 10 МБ, до 5 на запись) — только у показаний счётчика и продажи за рубли: это доказательство связи с реальным миром. Лог действий ведётся только у счётчиков."
   },
   "servers": [
@@ -516,6 +516,22 @@
           }
         }
       },
+      "PoolAsset": {
+        "type": "object",
+        "required": [
+          "assetId",
+          "algorithmId"
+        ],
+        "properties": {
+          "assetId": {
+            "type": "integer"
+          },
+          "algorithmId": {
+            "type": "integer",
+            "description": "Алгоритм, на котором пул платит эту монету"
+          }
+        }
+      },
       "Pool": {
         "type": "object",
         "properties": {
@@ -527,6 +543,13 @@
           },
           "url": {
             "type": "string"
+          },
+          "assets": {
+            "type": "array",
+            "description": "Монеты пула с алгоритмами",
+            "items": {
+              "$ref": "#/components/schemas/PoolAsset"
+            }
           }
         }
       },
@@ -536,16 +559,32 @@
           "name"
         ],
         "properties": {
+          "id": {
+            "type": "integer"
+          },
           "name": {
             "type": "string"
           },
           "url": {
             "type": "string"
+          },
+          "assets": {
+            "type": "array",
+            "description": "Монеты пула с алгоритмами. Если поле не передано при правке, список сохраняется.",
+            "items": {
+              "$ref": "#/components/schemas/PoolAsset"
+            }
           }
         },
         "example": {
           "name": "Основной пул",
-          "url": "stratum+tcp://pool.example:3333"
+          "url": "stratum+tcp://pool.example:3333",
+          "assets": [
+            {
+              "assetId": 1,
+              "algorithmId": 1
+            }
+          ]
         }
       },
       "PoolList": {
@@ -668,6 +707,11 @@
               "type": "integer"
             },
             "description": "Железо по умолчанию для сделок с этого кошелька"
+          },
+          "poolId": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Пул, на котором открыт кошелёк. null у биржи и соло"
           }
         }
       },
@@ -701,6 +745,11 @@
             "items": {
               "type": "integer"
             }
+          },
+          "poolId": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Пул, на котором открыт кошелёк. Если поле не передано при правке, значение сохраняется"
           }
         },
         "example": {
@@ -708,7 +757,8 @@
           "assetId": 1,
           "address": "адрес-кошелька",
           "kind": "pool",
-          "equipmentIds": []
+          "equipmentIds": [],
+          "poolId": null
         }
       },
       "WalletList": {

@@ -1,3 +1,9 @@
+## 1.9.26 — pools carry coins with an algorithm, wallets point at a pool
+
+- `Pool.assets` is a list of `{assetId, algorithmId}` pairs; omitted on update keeps the list, `[]` clears it.
+- `Wallet.poolId` links a wallet to a pool (`null` for exchange and solo).
+- Contract 2.13.0.
+
 ## 1.9.25 — coin algorithms as a list, algorithm on a deal (contract 2.12.0)
 
 - `assets.algorithmIds` replaces the single `algorithmId`: one coin can be mined

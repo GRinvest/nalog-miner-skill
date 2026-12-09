@@ -4,7 +4,7 @@ description: >-
   Mining accounting in Crypto Accounting (https://nalogminer.ru): mining payouts
   and fiat withdrawals, electricity meter readings. Use when the human says they
   mined, withdrew to rubles, or wants meter readings recorded. Exchange and service integrations live in integrations/ (section 9).
-api_version: "2.12.0"
+api_version: "2.13.0"
 repository: https://github.com/GRinvest/nalog-miner-skill
 ---
 
@@ -388,6 +388,22 @@ only when the coin has more than one algorithm; `null` means "the single
 algorithm of the coin". Hours are split by the **mining** coin of the deal, and
 the same coin on two algorithms produces two separate records with their own
 hashrate.
+
+### Pools carry coins with an algorithm (contract 2.13.0)
+
+A pool lists what it pays, as pairs `{assetId, algorithmId}` in `assets`. The
+order matters to the person, not to the server: they pick an algorithm first,
+then a coin — the coin dropdown shows only coins that list that algorithm.
+`nalog list pools` returns the pairs back.
+
+- `assets` omitted on update keeps the stored list; `[]` clears it. Same rule as
+  `algorithmIds` and `locationId` — send the field only when you mean to change it.
+- A pair is unique per pool: the same coin on the same algorithm cannot be added
+  twice, the same coin on two algorithms can.
+
+A wallet may point at a pool with `poolId` (`null` for an exchange or a solo
+wallet). Omitted on update keeps the current pool. The wallet's coin still comes
+from `assetId`; the pool only says where it was opened.
 
 ## Prohibitions
 
