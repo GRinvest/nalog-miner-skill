@@ -1,3 +1,13 @@
+## 1.9.28 — long addresses: shortened in the UI, limits raised to 1024
+
+- The pool dialog renders payout addresses shortened with a middle ellipsis
+  (`shortAddrMiddle`, 12 head + 8 tail) and keeps the full value in `title`,
+  so a 1024-character address no longer stretches the modal.
+- Address length limits raised from 200 to 1024: pool payout addresses,
+  `journal.fromAddress`, and the wallet address. Previously longer values were
+  silently truncated on save.
+- Contract 2.15.0.
+
 ## 1.9.27 — pool payout addresses, contract 2.14.0
 
 - `Pool.addresses` — payout addresses per coin: `{id, poolId, assetId, address, note, usedInDeals}`.
