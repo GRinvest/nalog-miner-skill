@@ -528,3 +528,8 @@ API contract: `1.1.0` (see `api/CHANGELOG.md`).
 - `assets.forMining` / `assets.forFiat` — независимые признаки: монета предлагается в форме кошелька и в форме вывода.
 - `/equipment-assets` — привязка «устройство + монета» с хешрейтом в H/s.
 - Часы устройства раскладываются по монетам пропорционально числу дней в журнале; сумма равна общим часам устройства.
+
+## 1.9.23 — algorithms and equipment-algorithms resources, contract 2.10.0
+- `algorithms` and `equipment-algorithms` resources replace `equipment-assets`.
+- Hasrate is a property of "hardware x algorithm", not of a coin.
+- `wallets` gained `kind` (pool/solo) and `equipmentIds`; journal rows gained `equipmentIds` and `miningAssetId`.
