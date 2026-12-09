@@ -60,6 +60,7 @@ export const RESOURCES: Record<string, ResourceSpec> = {
   power: { path: "/power", id: false, methods: ["GET", "POST", "PUT"], draft: "PowerDraft" },
   tariffs: { path: "/tariffs", id: false, methods: ["GET", "POST"], draft: "TariffDraft" },
   equipment: { path: "/equipment", id: true, methods: ["GET", "POST", "PUT", "DELETE"], draft: "EquipmentDraft" },
+  "equipment-assets": { path: "/equipment-assets", id: true, methods: ["GET", "POST", "PUT", "DELETE"], draft: "EquipmentAssetDraft" },
   locations: { path: "/locations", id: true, methods: ["GET", "POST", "PUT", "DELETE"], draft: "LocationDraft" },
 };
 

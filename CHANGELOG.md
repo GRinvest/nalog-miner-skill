@@ -521,3 +521,10 @@ Skill rules fixed (verified by live calls; the old docs were wrong):
 Removed: `scripts/lib/client.mjs`, `scripts/cbr-rate.mjs`, `scripts/journal-entry.mjs`.
 
 API contract: `1.1.0` (see `api/CHANGELOG.md`).
+
+## 1.9.22 — FNS report data: sender address, coin flags, equipment hashrate (API 2.9.0)
+
+- `journal.fromAddress` — адрес отправителя монет (`АдрИдентифПул`), только у добычи, необязателен.
+- `assets.forMining` / `assets.forFiat` — независимые признаки: монета предлагается в форме кошелька и в форме вывода.
+- `/equipment-assets` — привязка «устройство + монета» с хешрейтом в H/s.
+- Часы устройства раскладываются по монетам пропорционально числу дней в журнале; сумма равна общим часам устройства.
