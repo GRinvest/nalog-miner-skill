@@ -445,6 +445,213 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/fns/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Справочники ФНС: версия и дата загрузки (общие на весь сервис) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Успех */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FnsStatus"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fns/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Справочники ФНС: скачать актуальные KRVAL.TXT и KRALG.TXT */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Обновлено */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FnsStatus"];
+                    };
+                };
+                /** @description Сайт ФНС не ответил или справочник не разобран */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error?: {
+                                /** @description Текст для человека */
+                                message?: string;
+                                /** @description Стабильный машинный код: ERR_ASSET_UNKNOWN, ERR_BAD_CONTENT_TYPE, ERR_ATTACHMENTS_FIAT_ONLY, ERR_TYPE_NOT_SUPPORTED, ERR_PERIOD_CLOSED, ERR_BUSINESS_RULE, ERR_NOT_FOUND, ERR_UNAUTHORIZED, ERR_FORBIDDEN, ERR_RATE_LIMIT, ERR_BAD_REQUEST, ERR_BODY_TOO_LARGE */
+                                code?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fns/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Справочники ФНС: кандидаты автоподбора по тикеру и полному имени */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        ticker?: string;
+                        fullName?: string;
+                        name?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Успех */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FnsSuggestion"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fns/warnings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Справочники ФНС: расхождения с карточками кабинета */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Список предупреждений */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FnsWarning"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fns/report-prep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Готовность монет месяца к отчёту ФНС по кодам */
+        get: {
+            parameters: {
+                query: {
+                    year: number;
+                    month: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Успех */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FnsReportPrep"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/assets": {
         parameters: {
             query?: never;
@@ -3617,6 +3824,13 @@ export interface components {
             forFiat?: boolean;
             /** @description Алгоритмы, на которых добывается монета. Список: одна монета может добываться на нескольких, на одном алгоритме живёт несколько монет. Пусто у монеты только для вывода */
             algorithmIds?: number[];
+            /** @description Код валюты ФНС (4 цифры) или null. Монета без кода не попадёт в отчёт, пока код не выбран */
+            fnsAssetCode?: string | null;
+            /**
+             * @description fns — код из справочника ФНС, own — свой код, которого в справочнике нет (ФНС принимает: схема проверяет только 4 цифры)
+             * @enum {string|null}
+             */
+            fnsAssetSource?: "fns" | "own" | null;
         };
         /**
          * @example {
@@ -3635,6 +3849,13 @@ export interface components {
             forFiat?: boolean;
             /** @description Алгоритмы монеты. Обязателен хотя бы один, если forMining; для вывода не нужен */
             algorithmIds?: number[];
+            /** @description Код валюты ФНС, 4 цифры; пустая строка очищает */
+            fnsAssetCode?: string;
+            /**
+             * @description Откуда код
+             * @enum {string}
+             */
+            fnsAssetSource?: "fns" | "own";
         };
         Algorithm: {
             id?: number;
@@ -3642,6 +3863,10 @@ export interface components {
             name?: string;
             /** Format: date */
             createdOn?: string;
+            /** @description Код алгоритма ФНС (4 цифры) или null */
+            fnsAlgorithmCode?: string | null;
+            /** @enum {string|null} */
+            fnsAlgorithmSource?: "fns" | "own" | null;
         };
         AlgorithmList: {
             items?: components["schemas"]["Algorithm"][];
@@ -3657,6 +3882,64 @@ export interface components {
          */
         AlgorithmDraft: {
             name: string;
+            /** @description Код алгоритма ФНС, 4 цифры */
+            fnsAlgorithmCode?: string;
+            /** @enum {string} */
+            fnsAlgorithmSource?: "fns" | "own";
+        };
+        FnsAsset: {
+            /** @description Код валюты ФНС, 4 цифры */
+            code?: string;
+            ticker?: string;
+            fullName?: string;
+        };
+        FnsAlgorithm: {
+            code?: string;
+            name?: string;
+        };
+        FnsDictionaryState: {
+            /** @enum {string} */
+            kind?: "assets" | "algorithms";
+            /** @description Дата версии из шапки файла ФНС */
+            version?: string;
+            rowCount?: number;
+            /** Format: date */
+            fetchedAt?: string;
+        };
+        FnsStatus: {
+            assets?: components["schemas"]["FnsDictionaryState"] | null;
+            algorithms?: components["schemas"]["FnsDictionaryState"] | null;
+        };
+        FnsSuggestion: {
+            assets?: components["schemas"]["FnsAsset"][];
+            algorithms?: components["schemas"]["FnsAlgorithm"][];
+        };
+        FnsWarning: {
+            /** @enum {string} */
+            kind?: "code_conflict" | "official_analogue" | "code_changed" | "gone";
+            /** @enum {string} */
+            target?: "asset" | "algorithm";
+            targetId?: number;
+            title?: string;
+            message?: string;
+        };
+        FnsReportPrep: {
+            year?: number;
+            month?: number;
+            ready?: {
+                assetId?: number;
+                ticker?: string;
+                code?: string;
+            }[];
+            unconfirmed?: {
+                assetId?: number;
+                ticker?: string;
+                code?: string;
+            }[];
+            missing?: {
+                assetId?: number;
+                ticker?: string;
+            }[];
         };
         EquipmentAlgorithm: {
             id?: number;

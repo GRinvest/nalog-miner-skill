@@ -4,7 +4,7 @@ description: >-
   Mining accounting in Crypto Accounting (https://nalogminer.ru): mining payouts
   and fiat withdrawals, electricity meter readings. Use when the human says they
   mined, withdrew to rubles, or wants meter readings recorded. Exchange and service integrations live in integrations/ (section 9).
-api_version: "2.17.0"
+api_version: "2.18.0"
 repository: https://github.com/GRinvest/nalog-miner-skill
 ---
 
@@ -638,3 +638,32 @@ integration README and follow it. Integration commands are the same CLI
 (`nalog bybit …`). Keys for all services live in one file `~/.config/nalog/keys.json`
 (one section per service, mode 600, outside the repo); `nalog keys` lists configured
 services without printing key values.
+
+### FNS codes (contract 2.18.0)
+
+`nalog call GET /fns/status` — which FNS dictionaries are loaded (version from
+the file header, row count, fetch date). The dictionaries are **shared by the
+whole service**, not per cabinet: unlike the cabinet data, they are a public
+fact, exactly like the CBR rate cache.
+
+`nalog call POST /fns/refresh` — download current `KRVAL.TXT` and `KRALG.TXT`
+from data.nalog.ru (server-side, browser User-Agent required — без него 403).
+
+`nalog call POST /fns/suggest --json '{"ticker":"PEARL","fullName":"Pearl"}'` —
+candidate codes. Matching is by ticker **and** full name, case-insensitive,
+substring: a coin may be `PEARL` locally and `PRL` in the FNS dictionary.
+Suggestions are only suggestions; the person confirms.
+
+`nalog call GET /fns/warnings` — mismatches between the cabinet cards and the
+current dictionary: `code_conflict`, `official_analogue`, `code_changed`, `gone`.
+Warnings never block saving and are computed on the fly, not stored.
+
+`nalog call GET /fns/report-prep --query year=2026 --query month=11` — which
+coins of the month are `ready` (official code), `unconfirmed` (own code) and
+`missing` (no code — they will not reach the report until a code is set).
+
+When adding a coin: `fnsAssetCode` is four digits, `fnsAssetSource` is `fns`
+(from the dictionary) or `own` (a code that is not in the dictionary — the FNS
+schema checks only "four digits", so such a code passes validation, but it is
+marked unconfirmed). Omit the field on update to keep the current code; send
+an empty string to clear it.

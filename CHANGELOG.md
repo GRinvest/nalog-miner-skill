@@ -1,3 +1,9 @@
+## 1.9.32 — FNS dictionaries and coin/algorithm codes (2.18.0)
+
+- `/fns/status`, `/fns/refresh`, `/fns/suggest`, `/fns/warnings`, `/fns/report-prep`.
+- Dictionaries are service-wide (no user_id), stored in `fns_assets` and `fns_algorithms`.
+- `Assets`/`Algorithm` carry `fnsAssetCode`/`fnsAssetSource` and `fnsAlgorithmCode`/`fnsAlgorithmSource`.
+- Parser decodes both utf-8 and windows-1251; auto-match by ticker and full name.
 ## 1.9.29 — ledger contract 2.16.0: wallet no longer carries a default equipment list
 
 - `Wallet` and `WalletDraft` lost `equipmentIds`. The list was never read by any
