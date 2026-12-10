@@ -3784,8 +3784,6 @@ export interface components {
              * @enum {string}
              */
             kind?: "pool" | "solo";
-            /** @description Железо по умолчанию для сделок с этого кошелька */
-            equipmentIds?: number[];
             /** @description Пул, на котором открыт кошелёк. null у биржи и соло */
             poolId?: number | null;
         };
@@ -3795,7 +3793,6 @@ export interface components {
          *       "assetId": 1,
          *       "address": "адрес-кошелька",
          *       "kind": "pool",
-         *       "equipmentIds": [],
          *       "poolId": null
          *     }
          */
@@ -3808,7 +3805,6 @@ export interface components {
              * @enum {string}
              */
             kind?: "pool" | "solo";
-            equipmentIds?: number[];
             /** @description Пул, на котором открыт кошелёк. Если поле не передано при правке, значение сохраняется */
             poolId?: number | null;
         };

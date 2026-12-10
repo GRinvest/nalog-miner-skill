@@ -1,3 +1,9 @@
+## 1.9.29 — ledger contract 2.16.0: wallet no longer carries a default equipment list
+
+- `Wallet` and `WalletDraft` lost `equipmentIds`. The list was never read by any
+  calculation or form; the deal picks its equipment explicitly.
+- Migration `0028_drop_wallet_equipment.sql` drops the now unused table.
+
 ## 1.9.28 — long addresses: shortened in the UI, limits raised to 1024
 
 - The pool dialog renders payout addresses shortened with a middle ellipsis
