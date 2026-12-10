@@ -2,13 +2,16 @@
  * Ankr RPC — chain integration. READ-ONLY.
  *
  * What it does: address balance (native and token), incoming and outgoing token
- * transfers (eth_getLogs on the Transfer event), block number, chainId.
+ * transfers (eth_getLogs on the Transfer event), a single transaction by hash
+ * (eth_getTransactionByHash + eth_getTransactionReceipt, with its Transfer logs
+ * decoded), block number, chainId.
  * Focus: BSC (BNB Smart Chain), USDT BEP20 — what arrived at the wallet after
  * an exchange withdrawal, and the current balance.
  *
  * What it cannot do: send transactions. Method allowlist (JSON-RPC is always
  * POST, so the filter is the method, not the HTTP verb): only eth_chainId,
- * eth_blockNumber, eth_getBalance, eth_call, eth_getLogs.
+ * eth_blockNumber, eth_getBalance, eth_call, eth_getLogs,
+ * eth_getTransactionByHash, eth_getTransactionReceipt.
  * eth_sendRawTransaction / eth_sendTransaction / personal_* are absent.
  * The integration does NOT store a wallet private key and signs nothing —
  * an Ankr API key is not a wallet key, so this code cannot move funds.
@@ -40,6 +43,8 @@ export const READ_METHODS = [
     "eth_getBalance",
     "eth_call",
     "eth_getLogs",
+    "eth_getTransactionByHash",
+    "eth_getTransactionReceipt",
 ];
 const READ_SET = new Set(READ_METHODS);
 const SEL_BALANCE_OF = "0x70a08231";
@@ -305,4 +310,132 @@ export async function getTransfers(address, apiKey, o = {}) {
         chunks++;
     }
     return { chain, address, token: meta, direction, count: rows.length, chunks, truncated, rows };
+}
+/* ------------------------------------------------------------------ */
+/* Single transaction by hash                                          */
+/* ------------------------------------------------------------------ */
+/** A 32-byte tx hash, 0x + 64 hex. Lowercased; anything else is a usage error. */
+export function assertTxHash(h) {
+    const v = String(h ?? "").trim().toLowerCase();
+    if (!/^0x[0-9a-f]{64}$/.test(v)) {
+        throw new UsageError(`tx hash must be 0x + 64 hex, got: ${String(h ?? "").slice(0, 80)}`);
+    }
+    return v;
+}
+function hexNum(v) {
+    if (v == null)
+        return null;
+    if (typeof v === "number")
+        return Number.isFinite(v) ? v : null;
+    const s = String(v);
+    if (s.startsWith("0x")) {
+        try {
+            return Number(hexToBigInt(s));
+        }
+        catch {
+            return null;
+        }
+    }
+    const n = Number(s);
+    return Number.isFinite(n) ? n : null;
+}
+function hexStr(v) {
+    if (v == null)
+        return null;
+    if (typeof v === "string" && v.startsWith("0x")) {
+        try {
+            return hexToBigInt(v).toString();
+        }
+        catch {
+            return null;
+        }
+    }
+    const n = Number(v);
+    return Number.isFinite(n) ? String(Math.trunc(n)) : null;
+}
+/**
+ * A single transaction by hash: header fields, receipt status, the fee, and every
+ * ERC-20/BEP-20 Transfer emitted by it with from/to/amount decoded.
+ * A missing hash returns found:false — that is not an error.
+ */
+export async function getTransaction(txHash, apiKey, o = {}) {
+    const hash = assertTxHash(txHash);
+    const chain = assertChain(o.chain ?? DEFAULT_CHAIN);
+    const txRes = await ankrCall("eth_getTransactionByHash", [hash], apiKey, { ...o, chain });
+    const tx = (txRes.result ?? null);
+    const out = {
+        chain, hash, found: false,
+        blockNumber: null, blockHash: null, from: null, to: null,
+        valueRaw: null, valueNative: null, nonce: null,
+        status: null, gasUsed: null, gasPrice: null, feeNative: null,
+        methodId: null, transfers: [],
+    };
+    if (!tx)
+        return out;
+    out.found = true;
+    out.blockNumber = hexNum(tx.blockNumber);
+    out.blockHash = tx.blockHash != null ? String(tx.blockHash) : null;
+    out.from = tx.from != null ? String(tx.from).toLowerCase() : null;
+    out.to = tx.to != null ? String(tx.to).toLowerCase() : null;
+    out.nonce = hexNum(tx.nonce);
+    const valueRaw = hexStr(tx.value);
+    if (valueRaw != null) {
+        out.valueRaw = valueRaw;
+        out.valueNative = toDecimalString(BigInt(valueRaw), 18);
+    }
+    const input = typeof tx.input === "string" ? tx.input : "";
+    out.methodId = input.length >= 10 ? input.slice(0, 10) : null;
+    const rcRes = await ankrCall("eth_getTransactionReceipt", [hash], apiKey, { ...o, chain });
+    const rc = (rcRes.result ?? null);
+    if (rc) {
+        const st = rc.status != null ? String(rc.status) : null;
+        out.status = st === "0x1" || st === "1" ? "success" : st === "0x0" || st === "0" ? "failed" : null;
+        out.gasUsed = hexStr(rc.gasUsed);
+        out.gasPrice = hexStr(rc.effectiveGasPrice ?? tx.gasPrice ?? null);
+        if (out.gasUsed != null && out.gasPrice != null) {
+            out.feeNative = toDecimalString(BigInt(out.gasUsed) * BigInt(out.gasPrice), 18);
+        }
+        else if (tx.gasPrice != null) {
+            out.gasPrice = hexStr(tx.gasPrice);
+        }
+        const logs = Array.isArray(rc.logs) ? rc.logs : [];
+        const metaCache = new Map();
+        for (const raw of logs) {
+            const lg = raw;
+            const topics = lg.topics ?? [];
+            if (topics.length < 3 || String(topics[0]).toLowerCase() !== TRANSFER_TOPIC)
+                continue;
+            const contract = String(lg.address ?? "").toLowerCase();
+            if (!/^0x[0-9a-f]{40}$/.test(contract))
+                continue;
+            if (!metaCache.has(contract)) {
+                try {
+                    metaCache.set(contract, await tokenMeta(contract, apiKey, { ...o, chain }));
+                }
+                catch {
+                    metaCache.set(contract, null);
+                }
+            }
+            const meta = metaCache.get(contract) ?? null;
+            const from = "0x" + String(topics[1]).slice(-40).toLowerCase();
+            const to = "0x" + String(topics[2]).slice(-40).toLowerCase();
+            const dataStr = String(lg.data ?? "0x");
+            let valueRawT;
+            try {
+                valueRawT = dataStr.startsWith("0x") ? hexToBigInt(dataStr) : BigInt(dataStr || "0");
+            }
+            catch {
+                continue;
+            }
+            out.transfers.push({
+                contract,
+                symbol: meta?.symbol ?? null,
+                decimals: meta?.decimals ?? null,
+                from, to,
+                valueRaw: valueRawT.toString(),
+                valueDecimal: meta ? toDecimalString(valueRawT, meta.decimals) : null,
+            });
+        }
+    }
+    return out;
 }

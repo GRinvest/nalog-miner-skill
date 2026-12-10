@@ -12,6 +12,12 @@ this file is only about Ankr RPC (https://www.ankr.com/rpc/).
 - Address balance: native (BNB/ETH) and a token (default USDT BEP20 on BSC).
 - Incoming/outgoing token transfers via the `Transfer` event (`eth_getLogs`):
   what arrived at the address, how much, in which transaction.
+- **A single transaction by hash**: `eth_getTransactionByHash` +
+  `eth_getTransactionReceipt` — status (success/failed), native value, gas used,
+  the fee in BNB/ETH, the method selector, and **every Transfer the transaction
+  emitted with from/to/amount decoded**. This is the answer to "what does this
+  txid actually mean" — for a USDT withdrawal the outer `to` is the token contract,
+  while the real recipient lives in the logs.
 - `chainId` and the latest block — to check the key and the chain.
 
 Why: after an exchange withdrawal (Bybit → USDT BEP20), see what actually
@@ -46,7 +52,16 @@ nalog ankr balance --address 0x… --token 0x… [--chain bsc]
 nalog ankr transfers --address 0x…                        # incoming USDT, last 10000 blocks
 nalog ankr transfers --address 0x… --direction out|all [--token 0x…]
 nalog ankr transfers --address 0x… --from-block N --to-block N [--max-chunks N]
+
+nalog ankr tx 0x<64 hex>                                   # one transaction by hash
+nalog ankr tx --hash 0x<64 hex> [--token 0x…] [--chain bsc]
 ```
+
+- `tx`: `found:false` for an unknown hash (not an error — a tx that is not mined
+  yet also returns empty). Transfers are decoded only from `Transfer` logs in the
+  receipt, so an ERC-20/BEP-20 move shows the true recipient and the amount with
+  the token's decimals. If a token contract does not answer `symbol()`/`decimals()`,
+  `symbol`/`decimals`/`valueDecimal` are `null` and only `valueRaw` is filled.
 
 - `transfers`: `--direction in` (default) — what arrived AT the address; `out` —
   what left; `all` — both. Range: `--blocks N` (default 10000, back from the latest

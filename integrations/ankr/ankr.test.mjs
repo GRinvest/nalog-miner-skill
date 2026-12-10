@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
   ankrCall, assertAddress, extractAnkrKey, hexToBigInt, toDecimalString, normalizeTransfer,
-  tokenMeta, getBalance, getTransfers, USDT_BSC, TRANSFER_TOPIC,
+  tokenMeta, getBalance, getTransfers, getTransaction, assertTxHash, USDT_BSC, TRANSFER_TOPIC,
 } from "../../dist/integrations/ankr/ankr.js";
 import { resolveAnkrKey, saveAnkrKey, keysFilePath } from "../../dist/src/config.js";
 import { EXIT } from "../../dist/src/errors.js";
@@ -258,4 +258,59 @@ test("ankr balance without --address is exit 6 before the network", () => {
 test("ankr unknown subcommand is exit 6", () => {
   const r = run(["ankr", "send"], { env: { ANKR_API_KEY: "***" } });
   assert.equal(r.status, 6);
+});
+
+const TXHASH = "0x" + "ab".repeat(32);
+
+test("assertTxHash: 0x + 64 hex, lowercased; anything else is exit 6", () => {
+  assert.equal(assertTxHash("0x" + "AB".repeat(32)), "0x" + "ab".repeat(32));
+  assert.throws(() => assertTxHash("0x1234"), (e) => e.exit === EXIT.usage);
+  assert.throws(() => assertTxHash("not-a-hash"), (e) => e.exit === EXIT.usage);
+});
+
+test("getTransaction: tx + receipt become value/status/fee and a decoded USDT transfer", async () => {
+  const fetchImpl = mockRpc({
+    eth_getTransactionByHash: {
+      hash: TXHASH, blockNumber: "0x10", blockHash: "0xbeef",
+      from: ADDR, to: USDT_BSC, value: "0x0", nonce: "0x7",
+      gasPrice: "0x3b9aca00", input: "0xa9059cbb" + "0".repeat(120),
+    },
+    eth_getTransactionReceipt: {
+      status: "0x1", gasUsed: "0x5208", effectiveGasPrice: "0x3b9aca00",
+      logs: [{
+        address: USDT_BSC,
+        topics: [TRANSFER_TOPIC, pad(ADDR), pad(FROM)],
+        data: "0x" + BigInt("51000000000000000000").toString(16).padStart(64, "0"),
+      }],
+    },
+    eth_call: callHandler,
+  });
+  const r = await getTransaction(TXHASH, KEY, { fetchImpl });
+  assert.equal(r.found, true);
+  assert.equal(r.blockNumber, 16);
+  assert.equal(r.status, "success");
+  assert.equal(r.methodId, "0xa9059cbb");
+  assert.equal(r.gasUsed, "21000");
+  assert.equal(r.feeNative, "0.000021");
+  assert.equal(r.transfers.length, 1);
+  assert.equal(r.transfers[0].symbol, "USDT");
+  assert.equal(r.transfers[0].valueDecimal, "51");
+  assert.equal(r.transfers[0].to, FROM.toLowerCase());
+});
+
+test("getTransaction: unknown hash is found:false, not an error", async () => {
+  const fetchImpl = mockRpc({ eth_getTransactionByHash: null }, {});
+  const r = await getTransaction(TXHASH, KEY, { fetchImpl });
+  assert.equal(r.found, false);
+  assert.equal(r.transfers.length, 0);
+});
+
+test("getTransaction: failed receipt reports status failed", async () => {
+  const fetchImpl = mockRpc({
+    eth_getTransactionByHash: { hash: TXHASH, blockNumber: "0x10", from: ADDR, to: FROM, value: "0xde0b6b3a7640000", gasPrice: "0x3b9aca00" },
+    eth_getTransactionReceipt: { status: "0x0", gasUsed: "0x5208", effectiveGasPrice: "0x3b9aca00", logs: [] },
+  });
+  const r = await getTransaction(TXHASH, KEY, { fetchImpl });
+  assert.equal(r.status, "failed");
+  assert.equal(r.valueNative, "1");
 });

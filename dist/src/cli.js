@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { KEY_PREFIX, baseUrl, configDir, ensureConfigDir, keysFilePath, listConfiguredServices, readPending, resolveAnkrKey, resolveBybitCreds, resolveKey, resolveSafetradeCreds, saveAnkrKey, saveBybitCreds, saveKey, saveSafetradeCreds, } from "./config.js";
 import { ASSET_WINDOW_MS, TRADE_WINDOW_MS, assertCategory, assertReadOnly, assertWithdrawType, bybitGet, chunkWindows, fetchAllRows, parseDate, preflightReadOnly, } from "../integrations/bybit/bybit.js";
 import { assertSide, assertWithdrawType as assertSafetradeType, fetchAllPages, safetradeGet, timeRange, } from "../integrations/safetrade/safetrade.js";
-import { ankrCall, assertAddress, extractAnkrKey, getBalance, getTransfers, hexToBigInt, DEFAULT_CHAIN, } from "../integrations/ankr/ankr.js";
+import { ankrCall, assertAddress, assertTxHash, extractAnkrKey, getBalance, getTransaction, getTransfers, hexToBigInt, DEFAULT_CHAIN, } from "../integrations/ankr/ankr.js";
 import { apiVersion, assertJournalRules, assertMethod, parseId, resourceNames, validateDraft, assertPowerRules, assertQuery, } from "./contract.js";
 import { createClient } from "./client.js";
 import { ApiError, EXIT, UnknownOutcomeError, UsageError } from "./errors.js";
@@ -339,6 +339,7 @@ Ankr RPC (chain, read-only; details: integrations/ankr/README.md):
   nalog ankr doctor
   nalog ankr balance --address 0x… [--token 0x… | --native] [--chain bsc]
   nalog ankr transfers --address 0x… [--direction in|out|all] [--blocks N | --from-block N --to-block N]
+  nalog ankr tx 0x… | --hash 0x… [--token 0x…]
 
 Electricity tariffs (grids are effective-dated; past months never recalculate):
   nalog tariffs [--date YYYY-MM-DD]      # grid at date; no date = all grids + local cache for --dry-run
@@ -1504,6 +1505,14 @@ async function runAnkr(args) {
         out(await getBalance(address, apiKey, { ...opts, native: flags.has("native"), token: str(flags, "token") }));
         return EXIT.ok;
     }
+    if (sub === "tx") {
+        const hash = str(flags, "hash") ?? args.positional[2];
+        if (!hash)
+            throw new UsageError("need a tx hash: nalog ankr tx 0x… (or --hash 0x…)");
+        assertTxHash(hash);
+        out(await getTransaction(hash, apiKey, opts));
+        return EXIT.ok;
+    }
     if (sub === "transfers") {
         const address = str(flags, "address");
         if (!address)
@@ -1530,7 +1539,7 @@ async function runAnkr(args) {
         }));
         return EXIT.ok;
     }
-    throw new UsageError("commands: nalog ankr key set | doctor | balance | transfers");
+    throw new UsageError("commands: nalog ankr key set | doctor | balance | transfers | tx");
 }
 function validateCallBody(body) {
     if (typeof body !== "object" || body === null) {

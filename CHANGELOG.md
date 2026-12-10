@@ -1,3 +1,11 @@
+## 1.9.42 — Ankr: transaction by txid
+
+- `nalog ankr tx <hash>` / `--hash 0x…`: `eth_getTransactionByHash` +
+  `eth_getTransactionReceipt`, method allowlist extended with both (still read-only).
+- Returns status, native value, gas used, fee in BNB/ETH, method selector, and
+  every Transfer emitted by the transaction decoded with from/to/amount.
+- `found:false` for an unknown hash — not an error.
+
 ## 1.9.41 — every write needs a confirmation, no size exception
 
 Step 7 let a single day (1–3 rows) be written straight away, with only the

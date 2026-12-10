@@ -677,7 +677,7 @@ Catalog and rules for adding one: [`integrations/README.md`](integrations/README
 |---|---|---|
 | Bybit | read-only: trade, deposit, and withdrawal history; key must have readOnly=1 (permission lists are visibility, not trade rights) | [`integrations/bybit/README.md`](integrations/bybit/README.md) |
 | SafeTrade | read-only: trade, deposit, and withdrawal history; key with minimal permissions | [`integrations/safetrade/README.md`](integrations/safetrade/README.md) |
-| Ankr RPC | chain, read-only: address balance and token transfers (BSC, USDT BEP20); needs an Ankr API key | [`integrations/ankr/README.md`](integrations/ankr/README.md) |
+| Ankr RPC | chain, read-only: address balance, token transfers, and one transaction by txid with its Transfer logs decoded (BSC, USDT BEP20); needs an Ankr API key | [`integrations/ankr/README.md`](integrations/ankr/README.md) |
 
 When the human says "pull history from Bybit" (or another service) — open that
 integration README and follow it. Integration commands are the same CLI

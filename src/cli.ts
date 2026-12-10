@@ -50,8 +50,10 @@ import {
 import {
   ankrCall,
   assertAddress,
+  assertTxHash,
   extractAnkrKey,
   getBalance,
+  getTransaction,
   getTransfers,
   hexToBigInt,
   DEFAULT_CHAIN,
@@ -399,6 +401,7 @@ Ankr RPC (chain, read-only; details: integrations/ankr/README.md):
   nalog ankr doctor
   nalog ankr balance --address 0x… [--token 0x… | --native] [--chain bsc]
   nalog ankr transfers --address 0x… [--direction in|out|all] [--blocks N | --from-block N --to-block N]
+  nalog ankr tx 0x… | --hash 0x… [--token 0x…]
 
 Electricity tariffs (grids are effective-dated; past months never recalculate):
   nalog tariffs [--date YYYY-MM-DD]      # grid at date; no date = all grids + local cache for --dry-run
@@ -1585,6 +1588,14 @@ async function runAnkr(args: Args): Promise<number> {
     return EXIT.ok;
   }
 
+  if (sub === "tx") {
+    const hash = str(flags, "hash") ?? args.positional[2];
+    if (!hash) throw new UsageError("need a tx hash: nalog ankr tx 0x… (or --hash 0x…)");
+    assertTxHash(hash);
+    out(await getTransaction(hash, apiKey, opts));
+    return EXIT.ok;
+  }
+
   if (sub === "transfers") {
     const address = str(flags, "address");
     if (!address) throw new UsageError("need --address 0x…");
@@ -1609,7 +1620,7 @@ async function runAnkr(args: Args): Promise<number> {
     return EXIT.ok;
   }
 
-  throw new UsageError("commands: nalog ankr key set | doctor | balance | transfers");
+  throw new UsageError("commands: nalog ankr key set | doctor | balance | transfers | tx");
 }
 
 function validateCallBody(body: unknown): unknown {
