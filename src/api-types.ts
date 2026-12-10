@@ -3537,6 +3537,10 @@ export interface components {
             fromAddress?: string | null;
             /** @description Алгоритм добычи в этой сделке; null — единственный у монеты */
             algorithmId?: number | null;
+            /** @description Watcher-link: публичная ссылка на статистику воркера в пуле; только у добычи */
+            watcherUrl?: string | null;
+            /** @description Добыча без ссылки: пул не даёт публичной статистики; только у добычи */
+            watcherAbsent?: boolean;
             comment?: string;
         };
         JournalList: {
@@ -3590,6 +3594,10 @@ export interface components {
             txid?: string;
             /** @description Адрес, с которого пришли монеты (АдрИдентифПул). Только у добычи; принадлежит транзакции, а не пулу */
             fromAddress?: string | null;
+            /** @description Watcher-link на статистику воркера в пуле; только у добычи. Взаимоисключающе с watcherAbsent */
+            watcherUrl?: string | null;
+            /** @description Отметка «добыча без ссылки»: пул не даёт публичной статистики; только у добычи */
+            watcherAbsent?: boolean;
             /** @description Железо, которым заработаны монеты (mining) */
             equipmentIds?: number[];
             /** @description Монета добычи; null — добыто то же, что пришло */

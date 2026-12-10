@@ -583,3 +583,7 @@ API contract: `1.1.0` (see `api/CHANGELOG.md`).
 - `algorithms` and `equipment-algorithms` resources replace `equipment-assets`.
 - Hasrate is a property of "hardware x algorithm", not of a coin.
 - `wallets` gained `kind` (pool/solo) and `equipmentIds`; journal rows gained `equipmentIds` and `miningAssetId`.
+## 1.9.31 — watcher-link on a pool deal (contract 2.17.0)
+
+A mining deal can carry a public watcher-link (pool worker statistics) or an explicit
+«добыча без ссылки» flag. Fields `watcherUrl` / `watcherAbsent`, mutually exclusive.
