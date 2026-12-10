@@ -401,9 +401,20 @@ test("journal body lists every missing field at once", () => {
   });
   assert.equal(r.status, 6);
   const msg = JSON.parse(r.stderr).error.message;
-  for (const field of ["quantity", "rateUsdt", "txid", "assetId", "fromPoolId", "toServiceId", "toWalletId"]) {
+  for (const field of ["quantity", "rateUsdt", "txid", "assetId", "toServiceId", "toWalletId"]) {
     assert.ok(msg.includes(field), `missing ${field} in: ${msg}`);
   }
+  // Пул не обязателен: соло-кошелёк добывает без него.
+  assert.ok(!msg.includes("fromPoolId"), `solo must not require fromPoolId: ${msg}`);
+});
+
+test("fromPoolId is still validated when present", () => {
+  const r = run(
+    ["add", "journal", "--json", '{"opDate":"2026-12-01","type":"mining","assetId":2,"quantity":"10","rateUsdt":"1","txid":"t","fromPoolId":"x","toServiceId":2,"toWalletId":2}', "--dry-run"],
+    { env: { NALOG_API_KEY: "***" } },
+  );
+  assert.equal(r.status, 6);
+  assert.match(r.stderr, /fromPoolId/);
 });
 
 test("a glued --query string is rejected before the network", () => {

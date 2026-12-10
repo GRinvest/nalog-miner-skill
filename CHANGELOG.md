@@ -47,6 +47,9 @@ card can still be overridden. Contract 2.11.0.
 
 # Changelog
 
+## 1.9.30 — solo mining needs no pool
+`add journal` for `mining` no longer requires `fromPoolId`: a solo wallet mines
+without a pool. If the field is present it must still be a real integer id.
 ## 1.9.21 — lockedMonths, contract 2.8.3
 
 Equipment read model exposes `lockedMonths` — closed periods the device actually
