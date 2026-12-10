@@ -3831,6 +3831,8 @@ export interface components {
              * @enum {string|null}
              */
             fnsAssetSource?: "fns" | "own" | null;
+            /** @description Название из справочника ФНС для fnsAssetCode: «PRL — Pearl». null — кода нет в актуальном справочнике */
+            fnsAssetName?: string | null;
         };
         /**
          * @example {
@@ -3867,6 +3869,8 @@ export interface components {
             fnsAlgorithmCode?: string | null;
             /** @enum {string|null} */
             fnsAlgorithmSource?: "fns" | "own" | null;
+            /** @description Название алгоритма из справочника ФНС для fnsAlgorithmCode; null — кода нет в справочнике */
+            fnsAlgorithmName?: string | null;
         };
         AlgorithmList: {
             items?: components["schemas"]["Algorithm"][];

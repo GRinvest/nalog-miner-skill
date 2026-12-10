@@ -1,3 +1,8 @@
+## 1.9.33 — contract 2.18.1: FNS code says which coin it belongs to
+
+- `Asset.fnsAssetName` and `Algorithm.fnsAlgorithmName` are filled from the shared FNS dictionary, so a code is never a bare number.
+- Catalog rows show flags, algorithms and the FNS code with its dictionary name.
+
 ## 1.9.32 — FNS dictionaries and coin/algorithm codes (2.18.0)
 
 - `/fns/status`, `/fns/refresh`, `/fns/suggest`, `/fns/warnings`, `/fns/report-prep`.
