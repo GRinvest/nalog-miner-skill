@@ -1,3 +1,8 @@
+## 1.9.34 — FNS code picker, contract 2.19.0
+
+- `fnsAssetWarning` / `fnsAlgorithmWarning` on cards: missing code, own code colliding with an official one, own code with an official analogue, code gone, code changed.
+- `GET /fns/assets` and `GET /fns/algorithms` expose the whole dictionary (with `q` filter) for the picker.
+
 ## 1.9.33 — contract 2.18.1: FNS code says which coin it belongs to
 
 - `Asset.fnsAssetName` and `Algorithm.fnsAlgorithmName` are filled from the shared FNS dictionary, so a code is never a bare number.

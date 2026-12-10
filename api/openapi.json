@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Крипто Бухгалтерия — API для агентов",
-    "version": "2.18.1",
+    "version": "2.19.0",
     "description": "API на повседневные действия майнера: сделки, монеты, кошельки, сервисы, показания электроэнергии. Отчёты и настройки делает человек в кабинете. Все правила те же, что у веб-формы: нельзя списать больше, чем есть; у добычи обязателен курс ЦБ; продажа за рубли требует фактически полученную сумму. Авторизация — только заголовком с ключом (cookie не используются). Ключ выдаётся в кабинете: Настройки → API. Лимит 120 запросов/мин на ключ. Повторяйте запись с тем же Idempotency-Key — дубль не создастся. Вложения (PDF, фото, видео; до 10 МБ, до 5 на запись) — только у показаний счётчика и продажи за рубли: это доказательство связи с реальным миром. Лог действий ведётся только у счётчиков."
   },
   "servers": [
@@ -372,6 +372,11 @@
             "type": "string",
             "nullable": true,
             "description": "Название из справочника ФНС для fnsAssetCode: «PRL — Pearl». null — кода нет в актуальном справочнике"
+          },
+          "fnsAssetWarning": {
+            "type": "string",
+            "nullable": true,
+            "description": "Что не так с кодом ФНС: код занят другой валютой, появилась официальная, код исчез или не задан. null — всё в порядке"
           }
         }
       },
@@ -458,6 +463,11 @@
             "type": "string",
             "nullable": true,
             "description": "Название алгоритма из справочника ФНС для fnsAlgorithmCode; null — кода нет в справочнике"
+          },
+          "fnsAlgorithmWarning": {
+            "type": "string",
+            "nullable": true,
+            "description": "Что не так с кодом алгоритма ФНС. null — всё в порядке"
           }
         }
       },
@@ -555,6 +565,61 @@
           "fetchedAt": {
             "type": "string",
             "format": "date"
+          }
+        }
+      },
+      "FnsLookupAssets": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "assets"
+            ]
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "description": "4 цифры"
+                },
+                "ticker": {
+                  "type": "string"
+                },
+                "fullName": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "FnsLookupAlgorithms": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "algorithms"
+            ]
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "description": "4 цифры"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       },
@@ -2433,6 +2498,66 @@
                       }
                     }
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fns/assets": {
+      "get": {
+        "summary": "Справочник валют ФНС целиком — для окна выбора кода",
+        "tags": [
+          "ФНС"
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Фильтр по коду, тикеру или названию"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FnsLookupAssets"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fns/algorithms": {
+      "get": {
+        "summary": "Справочник алгоритмов ФНС целиком — для окна выбора кода",
+        "tags": [
+          "ФНС"
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Фильтр по коду или названию"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FnsLookupAlgorithms"
                 }
               }
             }

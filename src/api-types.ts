@@ -445,6 +445,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/fns/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Справочник валют ФНС целиком — для окна выбора кода */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Фильтр по коду, тикеру или названию */
+                    q?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Успех */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FnsLookupAssets"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fns/algorithms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Справочник алгоритмов ФНС целиком — для окна выбора кода */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Фильтр по коду или названию */
+                    q?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Успех */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FnsLookupAlgorithms"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/fns/status": {
         parameters: {
             query?: never;
@@ -3833,6 +3911,8 @@ export interface components {
             fnsAssetSource?: "fns" | "own" | null;
             /** @description Название из справочника ФНС для fnsAssetCode: «PRL — Pearl». null — кода нет в актуальном справочнике */
             fnsAssetName?: string | null;
+            /** @description Что не так с кодом ФНС: код занят другой валютой, появилась официальная, код исчез или не задан. null — всё в порядке */
+            fnsAssetWarning?: string | null;
         };
         /**
          * @example {
@@ -3871,6 +3951,8 @@ export interface components {
             fnsAlgorithmSource?: "fns" | "own" | null;
             /** @description Название алгоритма из справочника ФНС для fnsAlgorithmCode; null — кода нет в справочнике */
             fnsAlgorithmName?: string | null;
+            /** @description Что не так с кодом алгоритма ФНС. null — всё в порядке */
+            fnsAlgorithmWarning?: string | null;
         };
         AlgorithmList: {
             items?: components["schemas"]["Algorithm"][];
@@ -3909,6 +3991,25 @@ export interface components {
             rowCount?: number;
             /** Format: date */
             fetchedAt?: string;
+        };
+        FnsLookupAssets: {
+            /** @enum {string} */
+            kind?: "assets";
+            rows?: {
+                /** @description 4 цифры */
+                code?: string;
+                ticker?: string;
+                fullName?: string;
+            }[];
+        };
+        FnsLookupAlgorithms: {
+            /** @enum {string} */
+            kind?: "algorithms";
+            rows?: {
+                /** @description 4 цифры */
+                code?: string;
+                name?: string;
+            }[];
         };
         FnsStatus: {
             assets?: components["schemas"]["FnsDictionaryState"] | null;

@@ -4,7 +4,7 @@ description: >-
   Mining accounting in Crypto Accounting (https://nalogminer.ru): mining payouts
   and fiat withdrawals, electricity meter readings. Use when the human says they
   mined, withdrew to rubles, or wants meter readings recorded. Exchange and service integrations live in integrations/ (section 9).
-api_version: "2.18.1"
+api_version: "2.19.0"
 repository: https://github.com/GRinvest/nalog-miner-skill
 ---
 
@@ -650,6 +650,8 @@ fact, exactly like the CBR rate cache.
 from data.nalog.ru (server-side, browser User-Agent required — без него 403).
 
 `nalog call POST /fns/suggest --json '{"ticker":"PEARL","fullName":"Pearl"}'` —
+`nalog call GET /fns/assets` — the whole FNS currency dictionary (code, ticker, full name). Filter with `--query q=...`; this is what the picker dialog searches.
+`nalog call GET /fns/algorithms` — same for algorithms. Both dictionaries are service-wide, not per cabinet.
 candidate codes. Matching is by ticker **and** full name, case-insensitive,
 substring: a coin may be `PEARL` locally and `PRL` in the FNS dictionary.
 Suggestions are only suggestions; the person confirms.
