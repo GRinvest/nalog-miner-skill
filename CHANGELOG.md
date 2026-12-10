@@ -1,3 +1,13 @@
+## 1.9.40 — the mining example now carries every required field
+
+The "Mined 32 PEARL" scenario showed a payload with `opDate`, `type`, `assetId`,
+`fromPoolId`, `toServiceId`, `toWalletId`, `quantity`, `rateUsdt`, `txid` — and
+nothing else. Agents copy the example rather than the requirement list, so the
+other agent prepared a row without `fromAddress`, `equipmentIds` and
+`watcherUrl`/`watcherAbsent` and asked the human to confirm a row that the server
+would then refuse. The example now includes all of them, with an explicit
+"do not drop any of them" note.
+
 ## 1.9.38 — mining fields are mandatory, not optional
 
 `fromAddress`, `equipmentIds`, and `watcherUrl`/`watcherAbsent` are now rejected

@@ -444,17 +444,28 @@ split any more (contract 2.20.0): a solo miner creates a pool named "solo", so
 
 ```bash
 nalog list assets      # find the coin: ticker + network → assetId
-nalog list pools       # pool → fromPoolId
+nalog list pools       # pool → fromPoolId, and its payout addresses by coin
 nalog list services    # exchange/wallet → toServiceId
 nalog list wallets     # wallet of that service and asset → toWalletId
+nalog list equipment   # rigs → equipmentIds
 nalog cbr-rate 2026-12-01   # optional: preview of the official rate; not sent
 nalog add journal --json '{
   "opDate":"2026-12-01","type":"mining",
   "assetId":1,"fromPoolId":1,"toServiceId":1,"toWalletId":1,
   "quantity":"32","rateUsdt":"1.92",
-  "txid":"<payout txid>"
+  "txid":"<payout txid>",
+  "fromAddress":"<pool payout address (АдрИдентифПул)>",
+  "equipmentIds":[1,2,3],
+  "watcherAbsent":true
 }'
 ```
+
+**This example carries every required field — do not drop any of them.**
+`fromAddress`, `equipmentIds` and `watcherUrl`/`watcherAbsent` are mandatory for
+every mining row: the server refuses a row without them (exit 2). Ask the human for
+them (they fit the five questions of step 3) instead of writing a partial row.
+`algorithmId` may be omitted only when the mined coin has exactly one algorithm —
+the server fills it in then, and refuses when the coin has none.
 
 `toWalletId` comes from `nalog list wallets` (the wallet of that service and asset) —
 never from `nalog balances`, where `walletId` can be `null` for an exchange.
