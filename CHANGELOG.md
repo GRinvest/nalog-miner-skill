@@ -1,3 +1,13 @@
+## 1.9.41 — every write needs a confirmation, no size exception
+
+Step 7 let a single day (1–3 rows) be written straight away, with only the
+"decided myself" block afterwards. That is exactly backwards: the person learns
+what will be written after it has been written. Replaced with one rule — the
+exact row(s) are shown first, the write happens only after an explicit yes, and
+the rule has no size at which asking becomes optional. Silence, an earlier yes
+to a different row, or approval of a different task do not count as
+confirmation for this one.
+
 ## 1.9.40 — the mining example now carries every required field
 
 The "Mined 32 PEARL" scenario showed a payload with `opDate`, `type`, `assetId`,

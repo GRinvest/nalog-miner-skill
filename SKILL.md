@@ -264,12 +264,21 @@ A duplicate in the tax books costs more than a check.
 
 ### Step 7 — confirmation gate
 
-A period longer than one day runs in two phases:
-- **A. dry run** — "found N rows, per-asset totals, here are the assumptions", nothing written;
-- **B. after a yes** — write.
+**No write happens without confirmation — not one row, not a whole month.**
 
-One day (1–3 rows) may be written straight away, but the "decided myself" block in the
-report is mandatory anyway.
+Every write (`POST`, `PUT`, `DELETE`) runs in two phases:
+- **A. show the exact row(s) before writing** — date, type, coin, quantity, rate, source,
+  destination, sender address, equipment, algorithm, watcher; plus the "decided myself"
+  block with every assumption. Nothing is sent yet.
+- **B. after an explicit yes** — write.
+
+The order is fixed: first the report, then the person's yes, only then the call. Applies
+to a single correction, a single day and a whole month alike — there is no size at which
+asking becomes optional. A row that was already shown and confirmed does not need a second
+confirmation, but any field changed after the yes does.
+
+Do not treat silence, an earlier "yes" to a different row, or approval of a different task
+as confirmation for this one.
 
 ### Step 8 — write
 
