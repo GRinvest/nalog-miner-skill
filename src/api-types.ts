@@ -3995,6 +3995,8 @@ export interface components {
         FnsLookupAssets: {
             /** @enum {string} */
             kind?: "assets";
+            /** @description Следующий свободный «свой» код: максимум справочника и своих кодов + 1 */
+            nextFree?: string;
             rows?: {
                 /** @description 4 цифры */
                 code?: string;
@@ -4005,6 +4007,8 @@ export interface components {
         FnsLookupAlgorithms: {
             /** @enum {string} */
             kind?: "algorithms";
+            /** @description Следующий свободный «свой» код: максимум справочника и своих кодов + 1 */
+            nextFree?: string;
             rows?: {
                 /** @description 4 цифры */
                 code?: string;
@@ -4175,11 +4179,6 @@ export interface components {
             serviceId?: number;
             assetId?: number;
             address?: string;
-            /**
-             * @description Кошелёк добычи: пул или соло
-             * @enum {string}
-             */
-            kind?: "pool" | "solo";
             /** @description Пул, на котором открыт кошелёк. null у биржи и соло */
             poolId?: number | null;
         };
@@ -4196,11 +4195,6 @@ export interface components {
             serviceId: number;
             assetId: number;
             address: string;
-            /**
-             * @description По умолчанию pool
-             * @enum {string}
-             */
-            kind?: "pool" | "solo";
             /** @description Пул, на котором открыт кошелёк. Если поле не передано при правке, значение сохраняется */
             poolId?: number | null;
         };

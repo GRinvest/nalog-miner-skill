@@ -137,13 +137,13 @@ export function assertJournalRules(body) {
             if (!idOk(value))
                 problems.push(`${name} is required (integer id)`);
         }
-        if (body.fromPoolId != null && !idOk(body.fromPoolId))
-            problems.push("fromPoolId must be an integer id when set (omit it for a solo wallet)");
+        if (!idOk(body.fromPoolId))
+            problems.push("fromPoolId is required (integer id) — a solo miner names a pool \"solo\"");
         // Ниже — поля, без которых строка не годится для отчёта ФНС. В схеме они
         // необязательны для старых строк, но новая сделка обязана их нести,
         // иначе часы месяца не разложить, а АдрИдентифПул останется пустым.
-        if (body.fromPoolId != null && !String(body.fromAddress ?? "").trim()) {
-            problems.push("mining requires fromAddress — the pool payout address (АдрИдентифПул)");
+        if (!String(body.fromAddress ?? "").trim()) {
+            problems.push("mining requires fromAddress — the sender, the address that issued the blocks or paid out (АдрИдентифПул)");
         }
         if (!Array.isArray(body.equipmentIds) || body.equipmentIds.length === 0) {
             problems.push("mining requires equipmentIds — at least one device that mined the coin");

@@ -21,7 +21,7 @@ test("version returns JSON with the contract version", () => {
   const r = run(["version"]);
   assert.equal(r.status, 0);
   const body = JSON.parse(r.stdout);
-  assert.equal(body.api, "2.19.1");
+  assert.equal(body.api, "2.20.0");
   assert.ok(body.cliPackage);
 });
 
@@ -401,11 +401,9 @@ test("journal body lists every missing field at once", () => {
   });
   assert.equal(r.status, 6);
   const msg = JSON.parse(r.stderr).error.message;
-  for (const field of ["quantity", "rateUsdt", "txid", "assetId", "toServiceId", "toWalletId"]) {
+  for (const field of ["quantity", "rateUsdt", "txid", "assetId", "toServiceId", "toWalletId", "fromPoolId", "fromAddress"]) {
     assert.ok(msg.includes(field), `missing ${field} in: ${msg}`);
   }
-  // Пул не обязателен: соло-кошелёк добывает без него.
-  assert.ok(!msg.includes("fromPoolId"), `solo must not require fromPoolId: ${msg}`);
 });
 
 test("fromPoolId is still validated when present", () => {

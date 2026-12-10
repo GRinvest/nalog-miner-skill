@@ -4,7 +4,7 @@ description: >-
   Mining accounting in Crypto Accounting (https://nalogminer.ru): mining payouts
   and fiat withdrawals, electricity meter readings. Use when the human says they
   mined, withdrew to rubles, or wants meter readings recorded. Exchange and service integrations live in integrations/ (section 9).
-api_version: "2.19.1"
+api_version: "2.20.0"
 repository: https://github.com/GRinvest/nalog-miner-skill
 ---
 
@@ -288,7 +288,8 @@ Required fields:
   questions of step 3) and fill them in:
   - `fromAddress` — the pool address the payout came from (`АдрИдентифПул`); take it
     from the pool card (`nalog list pools`) by the receiving coin, or add the address
-    to the pool first; only when the wallet is `solo`, the field is not needed;
+    to the pool first. It is required for **every** mining row: in a solo payout it
+    is the address that issued the blocks (`000…`);
   - `equipmentIds` — which rigs produced this payout, an array of ids from
     `nalog list equipment`; a payout is usually earned by several rigs;
   - `algorithmId` — the algorithm of the deal; when the mined coin has exactly one
@@ -419,9 +420,11 @@ then a coin — the coin dropdown shows only coins that list that algorithm.
 - A pair is unique per pool: the same coin on the same algorithm cannot be added
   twice, the same coin on two algorithms can.
 
-A wallet may point at a pool with `poolId` (`null` for an exchange or a solo
-wallet). Omitted on update keeps the current pool. The wallet's coin still comes
-from `assetId`; the pool only says where it was opened.
+A wallet may point at a pool with `poolId` (`null` for an exchange wallet).
+Omitted on update keeps the current pool. The wallet's coin still comes from
+`assetId`; the pool only says where it was opened. There is **no** pool/solo
+split any more (contract 2.20.0): a solo miner creates a pool named "solo", so
+`fromPoolId` is required on every mining deal and `Wallet.kind` is gone.
 
 ## Prohibitions
 
