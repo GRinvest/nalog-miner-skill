@@ -1,3 +1,9 @@
+## 1.9.35 — contract 2.19.1: free FNS code is suggested by the system
+
+`GET /fns/assets` and `GET /fns/algorithms` now return `nextFree`: one above
+the highest code in the FNS dictionary and in the account's own codes. A card's
+own code may not repeat an official code or another own code of the cabinet.
+
 ## 1.9.34 — FNS code picker, contract 2.19.0
 
 - `fnsAssetWarning` / `fnsAlgorithmWarning` on cards: missing code, own code colliding with an official one, own code with an official analogue, code gone, code changed.
