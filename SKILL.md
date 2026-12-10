@@ -278,7 +278,23 @@ is cheap: `nalog add journal --json '…' --preview`.
 
 Required fields:
 - **mining**: `opDate`, `type`, `assetId`, `quantity`, `txid`, `rateUsdt`, plus
-  `fromPoolId`, `toServiceId`, `toWalletId`;
+  `fromPoolId`, `toServiceId`, `toWalletId`, plus **`fromAddress`, `equipmentIds`,
+  `algorithmId` and `watcherUrl`/`watcherAbsent`**.
+
+  These four are optional in the JSON schema and only appear that way: a mining row
+  without them is incomplete for the FNS report, and the books cannot split the
+  hours of the month by coin. **Never leave them empty and never skip them silently**
+  — ask the human (they fit into the five questions of step 3) and fill them in:
+  - `fromAddress` — the pool address the payout came from (`АдрИдентифПул`); take it
+    from the pool card (`nalog list pools`) by the receiving coin, or add the address
+    to the pool first; only when the wallet is `solo`, the field is not needed;
+  - `equipmentIds` — which rigs produced this payout, an array of ids from
+    `nalog list equipment`; a payout is usually earned by several rigs;
+  - `algorithmId` — the algorithm of the deal; omit it ONLY when the mined coin has
+    exactly one algorithm, otherwise the server refuses;
+  - `watcherUrl` (public worker stats page) or `watcherAbsent: true` (the pool has no
+    such page) — one of the two, never neither; both empty is the same as a missing
+    field.
 - **fiat**: `opDate`, `type`, `assetId`, `rubReceived`, `fromServiceId`, `toBankId`.
   `fromWalletId` is required only when `fromServiceId` is a **wallet** service; for an
   exchange it must be omitted (the server answers "Кошелёк должен относиться к выбранным
@@ -609,6 +625,11 @@ nalog add journal --json '{…}' --idem <that-key> # same request, still one row
 reject a journal body the server would reject for missing fields (exit 6): mining needs
 `txid`, `rateUsdt`, pool and destination (the CBR rate is filled by the server, do not send it); fiat needs
 `rubReceived` and a bank. Catalog checks still happen only on a real write (exit 2).
+
+The local check cannot see `fromAddress`, `equipmentIds`, `algorithmId` and
+`watcherUrl`/`watcherAbsent`: the server accepts a row without them. That is exactly
+why the skill must ask for them — a saved row that passes the check can still be
+useless for the report.
 
 ## 8. When something does not add up
 

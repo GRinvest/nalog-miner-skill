@@ -1,3 +1,11 @@
+## 1.9.37 — mining fields that the schema calls optional are actually required
+
+`fromAddress`, `equipmentIds`, `algorithmId` and `watcherUrl`/`watcherAbsent` are
+optional in the JSON schema, so both the old skill and the local `--dry-run` check
+accepted a mining row without them. Such a row is incomplete for the FNS report and
+the month's hours cannot be split by coin. SKILL.md now tells the agent to ask for
+them (they fit into the five questions of step 3) and never to leave them empty.
+
 ## 1.9.36 — SKILL.md and `schema` catch up with contracts 2.11–2.19
 
 The contract snapshot was current, the documentation was not: an agent loading
