@@ -281,17 +281,19 @@ Required fields:
   `fromPoolId`, `toServiceId`, `toWalletId`, plus **`fromAddress`, `equipmentIds`,
   `algorithmId` and `watcherUrl`/`watcherAbsent`**.
 
-  These four are optional in the JSON schema and only appear that way: a mining row
-  without them is incomplete for the FNS report, and the books cannot split the
-  hours of the month by coin. **Never leave them empty and never skip them silently**
-  — ask the human (they fit into the five questions of step 3) and fill them in:
+  **The server now refuses a mining row without them** (exit 2, 422), so they are
+  not a nicety: a row without them is incomplete for the FNS report and the books
+  cannot split the hours of the month by coin. `--dry-run` lists all missing ones
+  at once. **Never skip them silently** — ask the human (they fit into the five
+  questions of step 3) and fill them in:
   - `fromAddress` — the pool address the payout came from (`АдрИдентифПул`); take it
     from the pool card (`nalog list pools`) by the receiving coin, or add the address
     to the pool first; only when the wallet is `solo`, the field is not needed;
   - `equipmentIds` — which rigs produced this payout, an array of ids from
     `nalog list equipment`; a payout is usually earned by several rigs;
-  - `algorithmId` — the algorithm of the deal; omit it ONLY when the mined coin has
-    exactly one algorithm, otherwise the server refuses;
+  - `algorithmId` — the algorithm of the deal; when the mined coin has exactly one
+    algorithm the server fills it itself, when it has none the row is refused
+    ("У монеты добычи не задан алгоритм") — fix the coin card first;
   - `watcherUrl` (public worker stats page) or `watcherAbsent: true` (the pool has no
     such page) — one of the two, never neither; both empty is the same as a missing
     field.
