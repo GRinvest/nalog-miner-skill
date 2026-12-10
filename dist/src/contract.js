@@ -126,9 +126,10 @@ export function assertJournalRules(body) {
             problems.push("mining requires rateUsdt greater than zero");
         if (!String(body.txid ?? "").trim())
             problems.push("mining requires txid — the payout txid goes into the tax report");
+        // Пул необязателен: соло-кошелёк добывает без пула. Если пул указан —
+        // он должен быть настоящим id, иначе сервер молча не поймёт, откуда выплата.
         const ids = [
             ["assetId", body.assetId],
-            ["fromPoolId", body.fromPoolId],
             ["toServiceId", body.toServiceId],
             ["toWalletId", body.toWalletId],
         ];
@@ -136,6 +137,8 @@ export function assertJournalRules(body) {
             if (!idOk(value))
                 problems.push(`${name} is required (integer id)`);
         }
+        if (body.fromPoolId != null && !idOk(body.fromPoolId))
+            problems.push("fromPoolId must be an integer id when set (omit it for a solo wallet)");
     }
     else if (type === "fiat") {
         for (const [name, value] of [
