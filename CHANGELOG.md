@@ -1,3 +1,18 @@
+## 1.9.36 — SKILL.md and `schema` catch up with contracts 2.11–2.19
+
+The contract snapshot was current, the documentation was not: an agent loading
+the skill learned nothing about equipment hashrate presets, watcher links,
+FNS codes, the withdrawal-only rule or the pool payout addresses.
+
+- `schema` now covers `asset`, `algorithm`, `pool`, `wallet`,
+  `equipment-algorithms`; `journal` gained `algorithmId`, `equipmentIds`,
+  `fromAddress`, `watcherUrl`, `watcherAbsent`, and `fromPoolId` is no longer
+  listed as always required (a solo wallet forbids it).
+- SKILL.md: FNS section moved to 2.19.1, matching described as ranked scoring
+  (the BTC/BCH fix), `nextFree` and the "the system issues the code" rule,
+  per-card `fnsAssetWarning`/`fnsAlgorithmWarning`, and the rule that a
+  withdrawal-only coin carries no algorithms and no FNS code.
+
 ## 1.9.35 — contract 2.19.1: free FNS code is suggested by the system
 
 `GET /fns/assets` and `GET /fns/algorithms` now return `nextFree`: one above

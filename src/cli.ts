@@ -973,9 +973,14 @@ const JOURNAL_FIELDS: Array<{ field: string; type: string; required: string[]; n
   { field: "comment", type: "string", required: [] },
   { field: "rateUsdt", type: "decimal > 0", required: ["mining"], note: "price to USDT; for USDT send 1; not needed on a withdrawal" },
   { field: "rateCbr", type: "decimal > 0", required: [], note: "filled by the server from the official CBR rate on opDate; do not send it" },
-  { field: "fromPoolId", type: "int", required: ["mining"] },
+  { field: "fromPoolId", type: "int", required: [], note: "mining: required when the wallet kind is pool; forbidden for a solo wallet (omit it)" },
+  { field: "algorithmId", type: "int", required: [], note: "mining: required when the mined coin has 2+ algorithms; must be one of them" },
+  { field: "equipmentIds", type: "int[]", required: [], note: "mining: devices that earned this payout; only devices with a hashrate preset for the algorithm are offered" },
+  { field: "fromAddress", type: "string", required: [], note: "mining: pool payout address (АдрИдентифПул); pick it from `nalog list pools` addresses" },
+  { field: "watcherUrl", type: "string (500)", required: [], note: "mining with a pool: public worker stats page; alternative to watcherAbsent" },
+  { field: "watcherAbsent", type: "boolean", required: [], note: "mining with a pool: true = mining without a watcher link; cleared when watcherUrl is set" },
   { field: "toServiceId", type: "int", required: ["mining"] },
-  { field: "toWalletId", type: "int", required: ["mining"], note: "id from `nalog list wallets`" },
+  { field: "toWalletId", type: "int", required: ["mining"], note: "id from `nalog list wallets`; the receiving wallet is the anchor of the deal" },
   { field: "fromServiceId", type: "int", required: ["fiat"], note: "where the withdrawal came from" },
   { field: "fromWalletId", type: "int", required: [], note: "optional; balances are not checked" },
   { field: "rubReceived", type: "decimal > 0", required: ["fiat"], note: "fiat: the rubles actually received; no CBR rate needed" },
@@ -1023,6 +1028,75 @@ async function runSchema(args: Args): Promise<number> {
     });
     return EXIT.ok;
   }
+  if (resource === "asset" || resource === "assets") {
+    out({
+      resource: "asset",
+      fields: [
+        { field: "ticker", type: "string (32)", required: ["always"] },
+        { field: "fullName", type: "string (120)", required: ["always"] },
+        { field: "network", type: "string (40)", required: ["always"], note: "same coin on two networks = two assets, one FNS code" },
+        { field: "forMining", type: "boolean", required: [], note: "default true; false = withdrawal-only" },
+        { field: "forFiat", type: "boolean", required: [], note: "default true" },
+        { field: "algorithmIds", type: "int[]", required: ["mining"], note: "required when forMining; FORBIDDEN and cleared when forMining is false" },
+        { field: "fnsAssetCode", type: "string 4 digits", required: [], note: "currency code for the FNS report; take it from the picker, never invent one; cleared when forMining is false" },
+        { field: "fnsAssetSource", type: "fns | own | null", required: [], note: "own = a free code the FNS has not confirmed; the server issues it (dictionary max + 1)" },
+      ],
+      hint: "algorithmIds and fnsAssetCode are ignored for a withdrawal-only coin; omit a field to keep the stored value, send \"\" to clear",
+    });
+    return EXIT.ok;
+  }
+  if (resource === "algorithm" || resource === "algorithms") {
+    out({
+      resource: "algorithm",
+      fields: [
+        { field: "name", type: "string", required: ["always"], note: "free text, unique per cabinet, case-insensitive" },
+        { field: "fnsAlgorithmCode", type: "string 4 digits", required: [], note: "from the FNS dictionary; never invent one" },
+        { field: "fnsAlgorithmSource", type: "fns | own | null", required: [] },
+      ],
+      hint: "an algorithm is referenced by asset_algorithms and by equipment-algorithms; delete is refused while either uses it",
+    });
+    return EXIT.ok;
+  }
+  if (resource === "equipment-algorithm" || resource === "equipment-algorithms") {
+    out({
+      resource: "equipment-algorithm",
+      fields: [
+        { field: "equipmentId", type: "int", required: ["always"] },
+        { field: "algorithmId", type: "int", required: ["always"] },
+        { field: "hashrateHs", type: "string number > 0", required: ["always"], note: "store H/s; convert from kH/s..TH/s (1 TH/s = 1e12)" },
+        { field: "applyToModel", type: "boolean", required: [], note: "true = write the same hashrate to every device of this brand+model" },
+      ],
+      hint: "this is the hashrate preset: one card on one algorithm gives the same hashrate to every coin of that algorithm; closed periods are checked for all targets before writing",
+    });
+    return EXIT.ok;
+  }
+  if (resource === "pool" || resource === "pools") {
+    out({
+      resource: "pool",
+      fields: [
+        { field: "name", type: "string", required: ["always"] },
+        { field: "url", type: "string", required: [], note: "watch out: a pool url is not a watcher link" },
+        { field: "assets", type: "[{assetId, algorithmId}]", required: [], note: "what the pool pays and on which algorithm; only coins with forMining are offered" },
+        { field: "addresses", type: "[{assetId, address, note}]", required: [], note: "payout addresses the pool pays FROM (АдрИдентифПул); an address used in a deal cannot be removed" },
+      ],
+      hint: "assets/addresses omitted = keep the stored list, [] = clear the unused ones",
+    });
+    return EXIT.ok;
+  }
+  if (resource === "wallet" || resource === "wallets") {
+    out({
+      resource: "wallet",
+      fields: [
+        { field: "serviceId", type: "int", required: ["always"] },
+        { field: "assetId", type: "int", required: ["always"], note: "the receiving coin; a deal's coin always equals this" },
+        { field: "address", type: "string (1024)", required: ["always"] },
+        { field: "kind", type: "pool | solo", required: [], note: "default pool" },
+        { field: "poolId", type: "int | null", required: [], note: "required logic: pool kind needs a pool, solo kind forbids one; null unlinks" },
+      ],
+      hint: "the deal is built from this wallet: coin, pool/solo and pool come from here",
+    });
+    return EXIT.ok;
+  }
   if (resource === "equipment") {
     out({
       resource: "equipment",
@@ -1053,7 +1127,7 @@ async function runSchema(args: Args): Promise<number> {
     });
     return EXIT.ok;
   }
-  throw new UsageError("use: nalog schema journal | nalog schema power | nalog schema tariff | nalog schema equipment | nalog schema locations");
+  throw new UsageError("use: nalog schema journal | nalog schema power | nalog schema tariff | nalog schema asset | nalog schema algorithm | nalog schema pool | nalog schema wallet | nalog schema equipment | nalog schema equipment-algorithms | nalog schema locations");
 }
 
 /** power readings are strings on the server; numbers are accepted here and stringified. */

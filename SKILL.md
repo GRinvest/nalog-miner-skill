@@ -639,7 +639,7 @@ integration README and follow it. Integration commands are the same CLI
 (one section per service, mode 600, outside the repo); `nalog keys` lists configured
 services without printing key values.
 
-### FNS codes (contract 2.18.0)
+### FNS codes (contract 2.19.1)
 
 `nalog call GET /fns/status` — which FNS dictionaries are loaded (version from
 the file header, row count, fetch date). The dictionaries are **shared by the
@@ -652,8 +652,12 @@ from data.nalog.ru (server-side, browser User-Agent required — без него
 `nalog call POST /fns/suggest --json '{"ticker":"PEARL","fullName":"Pearl"}'` —
 `nalog call GET /fns/assets` — the whole FNS currency dictionary (code, ticker, full name). Filter with `--query q=...`; this is what the picker dialog searches.
 `nalog call GET /fns/algorithms` — same for algorithms. Both dictionaries are service-wide, not per cabinet.
-candidate codes. Matching is by ticker **and** full name, case-insensitive,
-substring: a coin may be `PEARL` locally and `PRL` in the FNS dictionary.
+candidate codes. Matching is **ranked**, not substring-first: exact ticker
+(100) beats exact full name (90), which beats a substring hit (70/60), and the
+best score wins — never the first row of the dictionary. Without this, `Bitcoin`
+(BTC) resolves to `Bitcoin Cash` (BCH) because BTC's name is a substring of
+BCH's and BCH comes first in the file. A coin may be `PEARL` locally and `PRL`
+in the dictionary; that is why ticker and full name are both searched.
 Suggestions are only suggestions; the person confirms.
 
 `nalog call GET /fns/warnings` — mismatches between the cabinet cards and the
@@ -669,3 +673,29 @@ When adding a coin: `fnsAssetCode` is four digits, `fnsAssetSource` is `fns`
 schema checks only "four digits", so such a code passes validation, but it is
 marked unconfirmed). Omit the field on update to keep the current code; send
 an empty string to clear it.
+
+**The free code is issued by the system, never invented by the person.**
+`GET /fns/assets` and `GET /fns/algorithms` return `nextFree` — the highest code
+in the dictionary (and in this cabinet's own codes) plus one, e.g. `0163`.
+The picker dialog opens with it prefilled and one button «Поставить 0163».
+Rules the server enforces: an `own` code may **not** equal any dictionary code
+(«Код 0063 уже есть в справочнике ФНС: BTC (Bitcoin)») and may not repeat
+another own code of the same cabinet. So a person never collides with an
+official coin by accident.
+
+**Codes are monitored, not just stored.** `Asset.fnsAssetWarning` and
+`Algorithm.fnsAlgorithmWarning` are computed on every read against the current
+dictionary and surface in the settings table as `⚠ …`:
+- no code on a mining coin — «Без кода ФНС — не попадёт в отчёт»;
+- an own code that the FNS later assigned to a different coin — «Код 0063 теперь
+  занят в справочнике ФНС: … — поставьте свободный, например 0163»;
+- an official analogue appeared — «ФНС добавила вашу монету как PRL (код 0155)
+  — замените свой код 0163 на официальный»;
+- the code disappeared from the dictionary, or the official code changed.
+
+**A withdrawal-only coin has no algorithms and no FNS code.** Algorithm exists
+only to bind an equipment hashrate to a coin, and the FNS code is what the
+report files as *mined*; a coin switched to `forMining: false` loses both. The
+server clears them on save (`saveAssetCore`) — sending them over the API does
+not bring them back. Do not try to set them for a withdrawal-only coin.
+
