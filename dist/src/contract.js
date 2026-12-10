@@ -139,6 +139,18 @@ export function assertJournalRules(body) {
         }
         if (body.fromPoolId != null && !idOk(body.fromPoolId))
             problems.push("fromPoolId must be an integer id when set (omit it for a solo wallet)");
+        // Ниже — поля, без которых строка не годится для отчёта ФНС. В схеме они
+        // необязательны для старых строк, но новая сделка обязана их нести,
+        // иначе часы месяца не разложить, а АдрИдентифПул останется пустым.
+        if (body.fromPoolId != null && !String(body.fromAddress ?? "").trim()) {
+            problems.push("mining requires fromAddress — the pool payout address (АдрИдентифПул)");
+        }
+        if (!Array.isArray(body.equipmentIds) || body.equipmentIds.length === 0) {
+            problems.push("mining requires equipmentIds — at least one device that mined the coin");
+        }
+        if (!String(body.watcherUrl ?? "").trim() && body.watcherAbsent !== true) {
+            problems.push("mining requires watcherUrl or watcherAbsent: true — the FNS wants either a pool stats link or an explicit 'no link'");
+        }
     }
     else if (type === "fiat") {
         for (const [name, value] of [

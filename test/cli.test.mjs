@@ -63,7 +63,7 @@ test("the body is checked before send: a numeric quantity is exit 6", () => {
 
 test("dry-run does not hit the network and shows the request", () => {
   const r = run(
-    ["add", "journal", "--json", '{"opDate":"2026-12-01","type":"mining","assetId":1,"quantity":"32","rateUsdt":"1.9","rateCbr":"82","txid":"payout","fromPoolId":1,"toServiceId":1,"toWalletId":1}', "--dry-run"],
+    ["add", "journal", "--json", '{"opDate":"2026-12-01","type":"mining","assetId":1,"quantity":"32","rateUsdt":"1.9","rateCbr":"82","txid":"payout","fromPoolId":1,"toServiceId":1,"toWalletId":1,"fromAddress":"pooladdr","algorithmId":1,"equipmentIds":[1],"watcherAbsent":true}', "--dry-run"],
     { env: { NALOG_API_KEY: "cb_live_test" } },
   );
   assert.equal(r.status, 0);
@@ -215,7 +215,7 @@ test("skill check accepts this repository without a key", () => {
 
 test("update dry-run does not hit the network", () => {
   const r = run(
-    ["update", "journal", "1", "--json", '{"opDate":"2026-12-01","type":"mining","assetId":1,"quantity":"32","rateUsdt":"1.9","rateCbr":"82","txid":"payout","fromPoolId":1,"toServiceId":1,"toWalletId":1}', "--dry-run"],
+    ["update", "journal", "1", "--json", '{"opDate":"2026-12-01","type":"mining","assetId":1,"quantity":"32","rateUsdt":"1.9","rateCbr":"82","txid":"payout","fromPoolId":1,"toServiceId":1,"toWalletId":1,"fromAddress":"pooladdr","algorithmId":1,"equipmentIds":[1],"watcherAbsent":true}', "--dry-run"],
     { env: { NALOG_API_KEY: "cb_live_test" } },
   );
   assert.equal(r.status, 0, r.stderr);

@@ -1,3 +1,10 @@
+## 1.9.38 — mining fields are mandatory, not optional
+
+`fromAddress`, `equipmentIds`, and `watcherUrl`/`watcherAbsent` are now rejected
+when missing on a mining deal. `--dry-run` reports all of them at once, so the
+agent asks once instead of looping. A coin with a single algorithm fills
+`algorithmId` itself; a coin with none is refused.
+
 ## 1.9.37 — mining fields that the schema calls optional are actually required
 
 `fromAddress`, `equipmentIds`, `algorithmId` and `watcherUrl`/`watcherAbsent` are
