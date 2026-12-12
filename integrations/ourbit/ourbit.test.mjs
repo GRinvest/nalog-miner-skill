@@ -91,9 +91,22 @@ test("a history endpoint returns a bare array", async () => {
   assert.deepEqual(out, rows);
 });
 
+test("a disabled path is refused before the network", async () => {
+  let called = false;
+  const fetchImpl = async () => {
+    called = true;
+    return reply(200, []);
+  };
+  await assert.rejects(
+    () => ourbitGet("/api/v3/capital/deposit/hisrec", {}, CREDS, { fetchImpl }),
+    (e) => e.exit === EXIT.usage,
+  );
+  assert.equal(called, false);
+});
+
 test("code 700007 (no permission) is an auth failure", async () => {
   await assert.rejects(
-    () => ourbitGet("/api/v3/capital/deposit/hisrec", {}, CREDS, { fetchImpl: stub({ code: 700007, msg: "No permission to access the endpoint." }, 400) }),
+    () => ourbitGet("/api/v3/myTrades", { symbol: "BTCUSDT" }, CREDS, { fetchImpl: stub({ code: 700007, msg: "No permission to access the endpoint." }, 400) }),
     (e) => e.exit === EXIT.auth && /700007/.test(e.message) && /permission/i.test(e.message),
   );
 });

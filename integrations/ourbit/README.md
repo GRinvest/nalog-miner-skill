@@ -1,18 +1,31 @@
 # Ourbit (api.ourbit.com) — read-only
 
+> **Only `trades` is enabled right now.** `account`, `deposits` and
+> `withdrawals` are implemented and tested, but switched off: the current key
+> has no permission for those endpoints (Ourbit answers `700007 No
+> permission`), and Ourbit does not allow creating another key or changing the
+> scopes of this one at the moment. Those commands now refuse **before** the
+> network with a clear message instead of returning a guaranteed failure. To
+> enable them: get a key with Read + Wallet scopes and move the paths from
+> `DISABLED_PATHS` back into `READ_PATHS` in `integrations/ourbit/ourbit.ts`
+> (re-add the CLI branches in `runOurbit`).
+
 Spot v3, Binance-compatible paths. The demo repo is
 <https://github.com/ourbitdevelop/ourbit-api-demo> (Java: `SignatureInterceptor`,
 `UserDataClient`); the authoritative list of paths and parameters lives there.
 
 ## What this integration does
 
-| Command | Endpoint | Meaning |
-|---|---|---|
-| `nalog ourbit trades` | `GET /api/v3/myTrades` | spot trade history |
-| `nalog ourbit deposits` | `GET /api/v3/capital/deposit/hisrec` | deposit history |
-| `nalog ourbit withdrawals` | `GET /api/v3/capital/withdraw/history` | withdrawal history |
-| `nalog ourbit account` | `GET /api/v3/account` | balances (probe) |
-| `nalog ourbit doctor` | all four | per-endpoint probe |
+| Command | Endpoint | Meaning | Status |
+|---|---|---|---|
+| `nalog ourbit trades` | `GET /api/v3/myTrades` | spot trade history | **enabled** |
+| `nalog ourbit deposits` | `GET /api/v3/capital/deposit/hisrec` | deposit history | disabled — key scope `700007` |
+| `nalog ourbit withdrawals` | `GET /api/v3/capital/withdraw/history` | withdrawal history | disabled — key scope `700007` |
+| `nalog ourbit account` | `GET /api/v3/account` | balances (probe) | disabled — key scope `700007` |
+| `nalog ourbit doctor` | enabled + disabled | per-endpoint probe | always available |
+
+`doctor` reports the disabled paths with `disabled: true` and the reason, so a
+missing capability is visible instead of looking like a network error.
 
 There is no POST path in the module. `READ_PATHS` is a hard allowlist: any other
 path is refused before the network is touched. This code cannot trade, withdraw

@@ -1583,7 +1583,23 @@ async function runOurbit(args: Args): Promise<number> {
     return denied.length === 0 && warnings.length === 0 ? EXIT.ok : EXIT.data;
   }
 
-  if (sub === "trades" || sub === "deposits" || sub === "withdrawals") {
+  if (sub === "account" || sub === "deposits" || sub === "withdrawals") {
+    // Implemented and tested, but switched off: the key has no permission for
+    // these endpoints (700007) and Ourbit does not allow changing key scopes now.
+    // Failing here, before the network, keeps the agent from retrying a guaranteed failure.
+    const pathMap: Record<string, string> = {
+      account: "/api/v3/account",
+      deposits: "/api/v3/capital/deposit/hisrec",
+      withdrawals: "/api/v3/capital/withdraw/history",
+    };
+    throw new UsageError(
+      `nalog ourbit ${sub} is disabled: ${pathMap[sub]} needs a key scope the current key does not have ` +
+        `(Ourbit returns 700007, and key scopes cannot be changed right now). ` +
+        `Use: nalog ourbit trades | doctor. Re-enable in integrations/ourbit/ourbit.ts once the key is fixed.`,
+    );
+  }
+
+  if (sub === "trades") {
     const range = ourbitTimeRange(str(flags, "from"), str(flags, "to"));
     const maxPagesRaw = str(flags, "max-pages");
     let maxPages: number | undefined;
@@ -1594,32 +1610,15 @@ async function runOurbit(args: Args): Promise<number> {
     const limitRaw = str(flags, "limit");
     const limit = limitRaw ? clampInt(limitRaw, 1, 100) : 100;
     const params: Record<string, string | number | undefined> = { ...range };
-    let path: string;
-    if (sub === "trades") {
-      path = "/api/v3/myTrades";
-      const symbol = str(flags, "symbol") ?? str(flags, "market");
-      if (symbol) params.symbol = symbol.toUpperCase();
-    } else if (sub === "deposits") {
-      path = "/api/v3/capital/deposit/hisrec";
-      const coin = str(flags, "coin");
-      if (coin) params.coin = coin.toUpperCase();
-    } else {
-      path = "/api/v3/capital/withdraw/history";
-      const coin = str(flags, "coin");
-      if (coin) params.coin = coin.toUpperCase();
-    }
+    const path = "/api/v3/myTrades";
+    const symbol = str(flags, "symbol") ?? str(flags, "market");
+    if (symbol) params.symbol = symbol.toUpperCase();
     const res = await ourbitFetchAllPages(path, params, creds, { ...opts, limit, maxPages });
     out({ source: "ourbit", kind: sub, count: res.rows.length, pages: res.pages, truncated: res.truncated, rows: res.rows });
     return EXIT.ok;
   }
 
-  if (sub === "account") {
-    const me = await ourbitGet<Record<string, unknown>>("/api/v3/account", {}, creds, opts);
-    out({ source: "ourbit", kind: "account", account: me });
-    return EXIT.ok;
-  }
-
-  throw new UsageError("commands: nalog ourbit key set | doctor | account | trades | deposits | withdrawals");
+  throw new UsageError("commands: nalog ourbit key set | doctor | trades");
 }
 
 async function runAnkr(args: Args): Promise<number> {

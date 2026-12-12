@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { KEY_PREFIX, baseUrl, configDir, ensureConfigDir, keysFilePath, listConfiguredServices, readPending, resolveAnkrKey, resolveBybitCreds, resolveKey, resolveSafetradeCreds, saveAnkrKey, saveBybitCreds, saveKey, saveOurbitCreds, saveSafetradeCreds, resolveOurbitCreds, } from "./config.js";
 import { ASSET_WINDOW_MS, TRADE_WINDOW_MS, assertCategory, assertReadOnly, assertWithdrawType, bybitGet, chunkWindows, fetchAllRows, parseDate, preflightReadOnly, } from "../integrations/bybit/bybit.js";
 import { assertSide, assertWithdrawType as assertSafetradeType, fetchAllPages, safetradeGet, timeRange, } from "../integrations/safetrade/safetrade.js";
-import { fetchAllPages as ourbitFetchAllPages, ourbitGet, probeEndpoints, timeRange as ourbitTimeRange, } from "../integrations/ourbit/ourbit.js";
+import { fetchAllPages as ourbitFetchAllPages, probeEndpoints, timeRange as ourbitTimeRange, } from "../integrations/ourbit/ourbit.js";
 import { ankrCall, assertAddress, assertTxHash, extractAnkrKey, getBalance, getTransaction, getTransfers, hexToBigInt, DEFAULT_CHAIN, } from "../integrations/ankr/ankr.js";
 import { apiVersion, assertJournalRules, assertMethod, parseId, resourceNames, validateDraft, assertPowerRules, assertQuery, } from "./contract.js";
 import { createClient } from "./client.js";
@@ -1485,7 +1485,20 @@ async function runOurbit(args) {
         });
         return denied.length === 0 && warnings.length === 0 ? EXIT.ok : EXIT.data;
     }
-    if (sub === "trades" || sub === "deposits" || sub === "withdrawals") {
+    if (sub === "account" || sub === "deposits" || sub === "withdrawals") {
+        // Implemented and tested, but switched off: the key has no permission for
+        // these endpoints (700007) and Ourbit does not allow changing key scopes now.
+        // Failing here, before the network, keeps the agent from retrying a guaranteed failure.
+        const pathMap = {
+            account: "/api/v3/account",
+            deposits: "/api/v3/capital/deposit/hisrec",
+            withdrawals: "/api/v3/capital/withdraw/history",
+        };
+        throw new UsageError(`nalog ourbit ${sub} is disabled: ${pathMap[sub]} needs a key scope the current key does not have ` +
+            `(Ourbit returns 700007, and key scopes cannot be changed right now). ` +
+            `Use: nalog ourbit trades | doctor. Re-enable in integrations/ourbit/ourbit.ts once the key is fixed.`);
+    }
+    if (sub === "trades") {
         const range = ourbitTimeRange(str(flags, "from"), str(flags, "to"));
         const maxPagesRaw = str(flags, "max-pages");
         let maxPages;
@@ -1497,35 +1510,15 @@ async function runOurbit(args) {
         const limitRaw = str(flags, "limit");
         const limit = limitRaw ? clampInt(limitRaw, 1, 100) : 100;
         const params = { ...range };
-        let path;
-        if (sub === "trades") {
-            path = "/api/v3/myTrades";
-            const symbol = str(flags, "symbol") ?? str(flags, "market");
-            if (symbol)
-                params.symbol = symbol.toUpperCase();
-        }
-        else if (sub === "deposits") {
-            path = "/api/v3/capital/deposit/hisrec";
-            const coin = str(flags, "coin");
-            if (coin)
-                params.coin = coin.toUpperCase();
-        }
-        else {
-            path = "/api/v3/capital/withdraw/history";
-            const coin = str(flags, "coin");
-            if (coin)
-                params.coin = coin.toUpperCase();
-        }
+        const path = "/api/v3/myTrades";
+        const symbol = str(flags, "symbol") ?? str(flags, "market");
+        if (symbol)
+            params.symbol = symbol.toUpperCase();
         const res = await ourbitFetchAllPages(path, params, creds, { ...opts, limit, maxPages });
         out({ source: "ourbit", kind: sub, count: res.rows.length, pages: res.pages, truncated: res.truncated, rows: res.rows });
         return EXIT.ok;
     }
-    if (sub === "account") {
-        const me = await ourbitGet("/api/v3/account", {}, creds, opts);
-        out({ source: "ourbit", kind: "account", account: me });
-        return EXIT.ok;
-    }
-    throw new UsageError("commands: nalog ourbit key set | doctor | account | trades | deposits | withdrawals");
+    throw new UsageError("commands: nalog ourbit key set | doctor | trades");
 }
 async function runAnkr(args) {
     const sub = args.positional[1] ?? "help";

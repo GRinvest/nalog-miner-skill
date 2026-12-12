@@ -28,12 +28,28 @@ import { ApiError, EXIT, UsageError, exitForStatus } from "../../src/errors.js";
 
 export const OURBIT_BASE = "https://api.ourbit.com";
 
-/** Hard allowlist: only these GET paths. Anything else is refused before the network. */
+/**
+ * Hard allowlist: only these GET paths. Anything else is refused before the network.
+ *
+ * Only the endpoints a plain read key can actually reach are enabled. The other
+ * three are implemented and tested but commented out, because Ourbit currently
+ * refuses key-scope changes for this account (code 700007 on every call), so an
+ * enabled path would only produce a guaranteed failure. Re-enable by moving the
+ * path back into READ_PATHS once the key gets Read / Wallet scopes.
+ */
 export const READ_PATHS = [
-  "/api/v3/account",
   "/api/v3/myTrades",
-  "/api/v3/capital/deposit/hisrec",
-  "/api/v3/capital/withdraw/history",
+] as const;
+
+/**
+ * Implemented, but switched off: the key has no permission for these endpoints
+ * (700007), and the scope cannot be changed on the Ourbit side right now.
+ * Kept visible so the next person knows the work exists and why it is dark.
+ */
+export const DISABLED_PATHS = [
+  // "/api/v3/account",                     // needs Read scope   -> 700007
+  // "/api/v3/capital/deposit/hisrec",      // needs Wallet scope -> 700007
+  // "/api/v3/capital/withdraw/history",    // needs Wallet scope -> 700007
 ] as const;
 
 const READ_SET = new Set<string>(READ_PATHS);
@@ -252,6 +268,8 @@ export function timeRange(from?: string, to?: string): { startTime?: number; end
 export interface EndpointProbe {
   path: string;
   ok: boolean;
+  /** true when the path is implemented but switched off (DISABLED_PATHS). */
+  disabled?: boolean;
   exit?: number;
   reason?: string;
 }
@@ -266,12 +284,17 @@ export async function probeEndpoints(
   opts: OurbitGetOptions = {},
 ): Promise<EndpointProbe[]> {
   const samples: Record<string, Record<string, string | number | undefined>> = {
-    "/api/v3/account": {},
     "/api/v3/myTrades": { symbol: "BTCUSDT" },
-    "/api/v3/capital/deposit/hisrec": {},
-    "/api/v3/capital/withdraw/history": {},
   };
   const out: EndpointProbe[] = [];
+  for (const path of DISABLED_PATHS) {
+    out.push({
+      path,
+      ok: false,
+      disabled: true,
+      reason: "disabled in code: the key has no permission (700007) and the scope cannot be changed right now",
+    });
+  }
   for (const path of READ_PATHS) {
     try {
       await ourbitGet(path, samples[path] ?? {}, creds, opts);

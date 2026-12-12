@@ -1,3 +1,18 @@
+## 1.9.44 — Ourbit: non-working calls are switched off, not left failing
+
+- The current Ourbit key has no permission for `/api/v3/account`,
+  `/api/v3/capital/deposit/hisrec` and `/api/v3/capital/withdraw/history`
+  (every call answers `700007`), and Ourbit does not allow creating another key
+  or changing the scopes of this one right now.
+- Those three paths moved from `READ_PATHS` to the new `DISABLED_PATHS`
+  (commented out, with the reason), so they are no longer probe targets.
+- `nalog ourbit account | deposits | withdrawals` now refuse **before** the
+  network with exit 6 and a message explaining the key scope and how to re-enable.
+- `doctor` still reports them, marked `disabled: true` with the reason, so a
+  missing capability cannot be mistaken for a network or code failure.
+- Only `nalog ourbit trades` performs real reads. Signature, allowlist and
+  read-only guarantees are unchanged.
+
 ## 1.9.43 — Ourbit integration (read-only)
 
 - New provider `integrations/ourbit/`: spot v3 at `https://api.ourbit.com`.
