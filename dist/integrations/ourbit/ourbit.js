@@ -44,9 +44,9 @@ export const READ_PATHS = [
  * Kept visible so the next person knows the work exists and why it is dark.
  */
 export const DISABLED_PATHS = [
-// "/api/v3/account",                     // needs Read scope   -> 700007
-// "/api/v3/capital/deposit/hisrec",      // needs Wallet scope -> 700007
-// "/api/v3/capital/withdraw/history",    // needs Wallet scope -> 700007
+    "/api/v3/account", // needs Read scope -> 700007
+    "/api/v3/capital/deposit/hisrec", // needs Wallet scope -> 700007
+    "/api/v3/capital/withdraw/history", // needs Wallet scope -> 700007
 ];
 const READ_SET = new Set(READ_PATHS);
 export function ourbitBaseUrl(override) {
