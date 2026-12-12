@@ -241,6 +241,40 @@ export function saveSafetradeCreds(creds: ServiceCreds): string {
   return keysFilePath();
 }
 
+export interface OurbitKeyInfo {
+  creds: ServiceCreds | null;
+  source: "env" | "file" | "none";
+  path: string | null;
+  mode: string | null;
+}
+
+/** Ourbit keys (ourbit section): env → keys.json. */
+export function resolveOurbitCreds(): OurbitKeyInfo {
+  const envKey = process.env.OURBIT_API_KEY?.trim();
+  const envSecret = process.env.OURBIT_API_SECRET?.trim();
+  if (envKey && envSecret) {
+    return { creds: { apiKey: envKey, apiSecret: envSecret }, source: "env", path: null, mode: null };
+  }
+  const o = readKeysFile().ourbit;
+  if (o?.apiKey && o?.apiSecret) {
+    return {
+      creds: { apiKey: o.apiKey, apiSecret: o.apiSecret },
+      source: "file",
+      path: keysFilePath(),
+      mode: modeOf(keysFilePath()),
+    };
+  }
+  return { creds: null, source: "none", path: keysFilePath(), mode: null };
+}
+
+/** Writes Ourbit keys into keys.json (0600), ourbit section. */
+export function saveOurbitCreds(creds: ServiceCreds): string {
+  const keys = readKeysFile();
+  keys.ourbit = { apiKey: creds.apiKey.trim(), apiSecret: creds.apiSecret.trim() };
+  writeKeysFile(keys);
+  return keysFilePath();
+}
+
 export interface AnkrKeyInfo {
   key: string | null;
   source: "env" | "file" | "none";
@@ -276,10 +310,12 @@ export function listConfiguredServices(): Array<{ service: string; source: strin
   if (bybit.creds) out.push({ service: "bybit", source: bybit.source, fields: ["apiKey", "apiSecret"] });
   const safetrade = resolveSafetradeCreds();
   if (safetrade.creds) out.push({ service: "safetrade", source: safetrade.source, fields: ["apiKey", "apiSecret"] });
+  const ourbit = resolveOurbitCreds();
+  if (ourbit.creds) out.push({ service: "ourbit", source: ourbit.source, fields: ["apiKey", "apiSecret"] });
   const ankr = resolveAnkrKey();
   if (ankr.key) out.push({ service: "ankr", source: ankr.source, fields: ["apiKey"] });
   for (const [name, val] of Object.entries(readKeysFile())) {
-    if (name === "nalog" || name === "bybit" || name === "safetrade" || name === "ankr") continue;
+    if (name === "nalog" || name === "bybit" || name === "safetrade" || name === "ourbit" || name === "ankr") continue;
     if (val && typeof val === "object" && Object.keys(val).length > 0) {
       out.push({ service: name, source: "file", fields: Object.keys(val) });
     }

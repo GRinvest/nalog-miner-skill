@@ -16,6 +16,7 @@ here. Do not add integration content to the root skill — there will be hundred
 | Bybit | ready | read-only: trade, deposit, and withdrawal history; key must have readOnly=1 | [bybit/README.md](bybit/README.md) |
 | SafeTrade | ready | read-only: trade, deposit, and withdrawal history; GET allowlist, key with minimal permissions | [safetrade/README.md](safetrade/README.md) |
 | Ankr RPC | ready | chain, read-only: address balance (native/token), incoming/outgoing transfers; BSC, USDT BEP20 | [ankr/README.md](ankr/README.md) |
+| Ourbit | ready | read-only: trade, deposit, and withdrawal history; signed GET allowlist; missing key scope shows as code 700007 | [ourbit/README.md](ourbit/README.md) |
 
 ## Keys — one file for every service
 

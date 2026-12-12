@@ -1,3 +1,15 @@
+## 1.9.43 — Ourbit integration (read-only)
+
+- New provider `integrations/ourbit/`: spot v3 at `https://api.ourbit.com`.
+  Signed GET only — `READ_PATHS` allowlist has four paths, so there is no way to
+  place an order or withdraw from this code.
+- `nalog ourbit trades | deposits | withdrawals | account | doctor`.
+- Signature is HMAC-SHA256 over the **whole** query string including `timestamp`;
+  signing only the timestamp returns `700002`.
+- `doctor` probes each endpoint and reports which scopes the key actually has:
+  Ourbit answers `700007 No permission to access the endpoint` per missing scope.
+- Keys: `OURBIT_API_KEY` + `OURBIT_API_SECRET`, or `nalog ourbit key set`.
+
 ## 1.9.42 — Ankr: transaction by txid
 
 - `nalog ankr tx <hash>` / `--hash 0x…`: `eth_getTransactionByHash` +

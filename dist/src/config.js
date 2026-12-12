@@ -186,6 +186,31 @@ export function saveSafetradeCreds(creds) {
     writeKeysFile(keys);
     return keysFilePath();
 }
+/** Ourbit keys (ourbit section): env → keys.json. */
+export function resolveOurbitCreds() {
+    const envKey = process.env.OURBIT_API_KEY?.trim();
+    const envSecret = process.env.OURBIT_API_SECRET?.trim();
+    if (envKey && envSecret) {
+        return { creds: { apiKey: envKey, apiSecret: envSecret }, source: "env", path: null, mode: null };
+    }
+    const o = readKeysFile().ourbit;
+    if (o?.apiKey && o?.apiSecret) {
+        return {
+            creds: { apiKey: o.apiKey, apiSecret: o.apiSecret },
+            source: "file",
+            path: keysFilePath(),
+            mode: modeOf(keysFilePath()),
+        };
+    }
+    return { creds: null, source: "none", path: keysFilePath(), mode: null };
+}
+/** Writes Ourbit keys into keys.json (0600), ourbit section. */
+export function saveOurbitCreds(creds) {
+    const keys = readKeysFile();
+    keys.ourbit = { apiKey: creds.apiKey.trim(), apiSecret: creds.apiSecret.trim() };
+    writeKeysFile(keys);
+    return keysFilePath();
+}
 /** Ankr API key (ankr section): env → keys.json. apiKey only, no secret. */
 export function resolveAnkrKey() {
     const env = process.env.ANKR_API_KEY?.trim();
@@ -216,11 +241,14 @@ export function listConfiguredServices() {
     const safetrade = resolveSafetradeCreds();
     if (safetrade.creds)
         out.push({ service: "safetrade", source: safetrade.source, fields: ["apiKey", "apiSecret"] });
+    const ourbit = resolveOurbitCreds();
+    if (ourbit.creds)
+        out.push({ service: "ourbit", source: ourbit.source, fields: ["apiKey", "apiSecret"] });
     const ankr = resolveAnkrKey();
     if (ankr.key)
         out.push({ service: "ankr", source: ankr.source, fields: ["apiKey"] });
     for (const [name, val] of Object.entries(readKeysFile())) {
-        if (name === "nalog" || name === "bybit" || name === "safetrade" || name === "ankr")
+        if (name === "nalog" || name === "bybit" || name === "safetrade" || name === "ourbit" || name === "ankr")
             continue;
         if (val && typeof val === "object" && Object.keys(val).length > 0) {
             out.push({ service: name, source: "file", fields: Object.keys(val) });

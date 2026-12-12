@@ -25,7 +25,9 @@ import {
   saveAnkrKey,
   saveBybitCreds,
   saveKey,
+  saveOurbitCreds,
   saveSafetradeCreds,
+  resolveOurbitCreds,
 } from "./config.js";
 import {
   ASSET_WINDOW_MS,
@@ -47,6 +49,13 @@ import {
   safetradeGet,
   timeRange,
 } from "../integrations/safetrade/safetrade.js";
+import {
+  fetchAllPages as ourbitFetchAllPages,
+  ourbitGet,
+  parseDate as ourbitParseDate,
+  probeEndpoints,
+  timeRange as ourbitTimeRange,
+} from "../integrations/ourbit/ourbit.js";
 import {
   ankrCall,
   assertAddress,
@@ -912,6 +921,9 @@ async function run(): Promise<number> {
     case "safetrade":
       return runSafetrade(args);
 
+    case "ourbit":
+      return runOurbit(args);
+
     case "ankr":
       return runAnkr(args);
 
@@ -1515,6 +1527,99 @@ async function runSafetrade(args: Args): Promise<number> {
   }
 
   throw new UsageError("commands: nalog safetrade key set | doctor | trades | deposits | withdrawals");
+}
+
+async function runOurbit(args: Args): Promise<number> {
+  const sub = args.positional[1] ?? "help";
+  const flags = args.flags;
+
+  if (sub === "key") {
+    if (args.positional[2] !== "set") {
+      throw new UsageError(`use: echo '{"apiKey":"…","apiSecret":"…"}' | nalog ourbit key set`);
+    }
+    const raw = (await readStdin()).trim();
+    if (!raw) throw new UsageError("pass JSON with apiKey and apiSecret on stdin");
+    const parsed = parseJson(raw) as { apiKey?: unknown; apiSecret?: unknown };
+    if (
+      typeof parsed.apiKey !== "string" || !parsed.apiKey.trim() ||
+      typeof parsed.apiSecret !== "string" || !parsed.apiSecret.trim()
+    ) {
+      throw new UsageError(`need JSON {"apiKey":"…","apiSecret":"…"} with non-empty strings`);
+    }
+    const path = saveOurbitCreds({ apiKey: parsed.apiKey, apiSecret: parsed.apiSecret });
+    out({ ok: true, path, mode: "600" });
+    return EXIT.ok;
+  }
+
+  const info = resolveOurbitCreds();
+  if (!info.creds) {
+    throw new ApiError(
+      401,
+      `Ourbit key not found. Ask the human to create a key at https://www.ourbit.com/user/openapi ` +
+        `with read scopes, and pass: echo '{"apiKey":"…","apiSecret":"…"}' | nalog ourbit key set ` +
+        `(file ${keysFilePath()}, ourbit section, mode 600). Or OURBIT_API_KEY + OURBIT_API_SECRET.`,
+      EXIT.auth,
+    );
+  }
+  const creds = info.creds;
+  const opts = { baseUrl: str(flags, "base-url") };
+
+  if (sub === "doctor") {
+    const probes = await probeEndpoints(creds, opts);
+    const warnings: string[] = [];
+    if (info.source === "file" && info.mode && info.mode !== "600") {
+      warnings.push(`mode of ${info.path}: ${info.mode}, need 600`);
+    }
+    const denied = probes.filter((p) => !p.ok);
+    out({
+      ok: denied.length === 0 && warnings.length === 0,
+      key: { source: info.source, path: info.path, mode: info.mode },
+      endpoints: probes,
+      readOnlyNote:
+        "Read-only is guaranteed by the GET allowlist in code: there is no POST path. " +
+        "A key scope that is missing shows up as code 700007 on that endpoint.",
+      warnings,
+    });
+    return denied.length === 0 && warnings.length === 0 ? EXIT.ok : EXIT.data;
+  }
+
+  if (sub === "trades" || sub === "deposits" || sub === "withdrawals") {
+    const range = ourbitTimeRange(str(flags, "from"), str(flags, "to"));
+    const maxPagesRaw = str(flags, "max-pages");
+    let maxPages: number | undefined;
+    if (maxPagesRaw !== undefined) {
+      maxPages = Number(maxPagesRaw);
+      if (!Number.isInteger(maxPages) || maxPages < 1) throw new UsageError("--max-pages must be an integer >= 1");
+    }
+    const limitRaw = str(flags, "limit");
+    const limit = limitRaw ? clampInt(limitRaw, 1, 100) : 100;
+    const params: Record<string, string | number | undefined> = { ...range };
+    let path: string;
+    if (sub === "trades") {
+      path = "/api/v3/myTrades";
+      const symbol = str(flags, "symbol") ?? str(flags, "market");
+      if (symbol) params.symbol = symbol.toUpperCase();
+    } else if (sub === "deposits") {
+      path = "/api/v3/capital/deposit/hisrec";
+      const coin = str(flags, "coin");
+      if (coin) params.coin = coin.toUpperCase();
+    } else {
+      path = "/api/v3/capital/withdraw/history";
+      const coin = str(flags, "coin");
+      if (coin) params.coin = coin.toUpperCase();
+    }
+    const res = await ourbitFetchAllPages(path, params, creds, { ...opts, limit, maxPages });
+    out({ source: "ourbit", kind: sub, count: res.rows.length, pages: res.pages, truncated: res.truncated, rows: res.rows });
+    return EXIT.ok;
+  }
+
+  if (sub === "account") {
+    const me = await ourbitGet<Record<string, unknown>>("/api/v3/account", {}, creds, opts);
+    out({ source: "ourbit", kind: "account", account: me });
+    return EXIT.ok;
+  }
+
+  throw new UsageError("commands: nalog ourbit key set | doctor | account | trades | deposits | withdrawals");
 }
 
 async function runAnkr(args: Args): Promise<number> {
